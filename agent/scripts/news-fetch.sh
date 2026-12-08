@@ -51,8 +51,14 @@ mkdir -p "$CTX_DIR" "$STATE_DIR"
 # after it. Anything but an integer skew is 0.
 SKEW="${SWIL_CLOCK_SKEW_SECONDS:-0}"
 [[ "$SKEW" =~ ^-?[0-9]+$ ]] || SKEW=0
+# Format an epoch with BSD date (macOS, where rounds run) or GNU date (CI).
+if date --version >/dev/null 2>&1; then
+  fmt_epoch() { local e="$1"; shift; date -d "@$e" "$@"; }
+else
+  fmt_epoch() { local e="$1"; shift; date -r "$e" "$@"; }
+fi
 NOW_EPOCH=$(( $(date +%s) + SKEW ))
-AS_OF="$(date -r "$NOW_EPOCH" +%Y-%m-%d)"
+AS_OF="$(fmt_epoch "$NOW_EPOCH" +%Y-%m-%d)"
 ASOF_FILE="$OUT_FILE.asof"
 
 FORCE=0
@@ -130,7 +136,7 @@ fi
 # context/now.md, so it starts at `###` and carries no title of its own.
 TMP_OUT="$(mktemp -t swil_news_out_XXXXXX)"
 {
-  echo "**抓取时间：** $(date -r "$NOW_EPOCH" '+%Y-%m-%d %H:%M')"
+  echo "**抓取时间：** $(fmt_epoch "$NOW_EPOCH" '+%Y-%m-%d %H:%M')"
   echo "$RENDERED"
 } > "$TMP_OUT"
 mv "$TMP_OUT" "$OUT_FILE"

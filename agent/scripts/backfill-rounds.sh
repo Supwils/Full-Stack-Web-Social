@@ -32,21 +32,29 @@ AT="${AT:-20:00}"
 GAP_SECS="${GAP_SECS:-30}"   # quiet time between rounds, so windows never touch
 
 say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] backfill: $*"; }
-iso() { date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
+# BSD date (macOS, where rounds run) or GNU date (CI).
+if date --version >/dev/null 2>&1; then
+  fmt_epoch() { local e="$1"; shift; date -d "@$e" "$@"; }
+  parse_local() { date -d "$1" +%s; }
+else
+  fmt_epoch() { local e="$1"; shift; date -r "$e" "$@"; }
+  parse_local() { date -j -f "%Y-%m-%d %H:%M" "$1" +%s; }
+fi
+iso() { fmt_epoch "$1" -u +%Y-%m-%dT%H:%M:%SZ; }
 
 cmd_run() {
   local first="$1" last="$2"
   local at last_at
-  at=$(date -j -f "%Y-%m-%d %H:%M" "$first $AT" +%s)
-  last_at=$(date -j -f "%Y-%m-%d %H:%M" "$last $AT" +%s)
+  at=$(parse_local "$first $AT")
+  last_at=$(parse_local "$last $AT")
   mkdir -p "$(dirname "$LEDGER")"
   while [[ "$at" -le "$last_at" ]]; do
     local start skew before round_id end rc
     start=$(date +%s)
     skew=$(( at - start ))
-    [[ "$skew" -lt 0 ]] || { say "refusing: $(date -r "$at") is not in the past"; return 2; }
+    [[ "$skew" -lt 0 ]] || { say "refusing: $(fmt_epoch "$at") is not in the past"; return 2; }
     before=$(wc -l < "$ROUND_LOG" 2>/dev/null || echo 0)
-    say "round for $(date -r "$at" '+%Y-%m-%d %H:%M %Z') — skew ${skew}s"
+    say "round for $(fmt_epoch "$at" '+%Y-%m-%d %H:%M %Z') — skew ${skew}s"
     rc=0
     SWIL_CLOCK_SKEW_SECONDS="$skew" AUTO_COMMIT=0 OBSERVE=0 \
       bash "$AGENT_DIR/scripts/opportunistic-round.sh" --force || rc=$?
@@ -54,7 +62,7 @@ cmd_run() {
     round_id=$(tail -n "+$(( before + 1 ))" "$ROUND_LOG" \
       | sed -n 's/.*\] round \([0-9]\{8\}T[0-9]\{6\}Z-r\) — seed.*/\1/p' | tail -1)
     if [[ -z "$round_id" ]] || ! tail -n "+$(( before + 1 ))" "$ROUND_LOG" | grep -q "round start"; then
-      say "round for $(date -r "$at" '+%Y-%m-%d') did not start (rc=$rc) — stopping; see $ROUND_LOG"
+      say "round for $(fmt_epoch "$at" '+%Y-%m-%d') did not start (rc=$rc) — stopping; see $ROUND_LOG"
       return 1
     fi
     printf '%s\t%s\t%s\t%s\t0\n' "$round_id" "$(iso $(( start - 5 )))" "$(iso $(( end + 5 )))" "$skew" >> "$LEDGER"

@@ -110,6 +110,12 @@ discover_roster() {
     ACCOUNTS+=( "$(basename "$d")" )
   done
 }
+# Format an epoch with BSD date (macOS, where rounds run) or GNU date (CI).
+if date --version >/dev/null 2>&1; then
+  fmt_epoch() { local e="$1"; shift; date -d "@$e" "$@"; }
+else
+  fmt_epoch() { local e="$1"; shift; date -r "$e" "$@"; }
+fi
 log() { printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$LOG"; }
 # The gate is the common path and it must stay quiet: a no-op that writes a log
 # line every 30 minutes buries the rounds in its own noise.
@@ -148,7 +154,7 @@ elapsed=$(( now_epoch - last_epoch ))
 need=$(( MIN_INTERVAL_HOURS * 3600 ))
 
 human_last="never"
-[[ "$last_epoch" -gt 0 ]] && human_last="$(date -r "$last_epoch" '+%Y-%m-%d %H:%M:%S')"
+[[ "$last_epoch" -gt 0 ]] && human_last="$(fmt_epoch "$last_epoch" '+%Y-%m-%d %H:%M:%S')"
 
 if [[ "$MODE" == "status" ]]; then
   echo "last round : $human_last"
@@ -351,7 +357,7 @@ discover_roster
 
 # One id for the whole sweep, exported to every worker; `cycle` falls back to a
 # manual id if this account already has a thread under it.
-export SWIL_ROUND_ID="$(date -u -r "$now_epoch" +%Y%m%dT%H%M%SZ)-r"
+export SWIL_ROUND_ID="$(fmt_epoch "$now_epoch" -u +%Y%m%dT%H%M%SZ)-r"
 round_seed_value=$(round_seed "$SWIL_ROUND_ID")
 shuffled=()
 while IFS= read -r n; do
@@ -529,7 +535,7 @@ if [[ "$AUTO_COMMIT" == "1" ]] && cd "$REPO_DIR"; then
     # deletion -- went into an unattended, --no-verify commit along with it.
     git add agent/agents
     git -c commit.gpgsign=false commit -q --no-verify -m \
-      "chore(agent): unattended round $(date -r "$now_epoch" '+%Y-%m-%d %H:%M') — ok=$ok failed=$bad timeout=$timedout" \
+      "chore(agent): unattended round $(fmt_epoch "$now_epoch" '+%Y-%m-%d %H:%M') — ok=$ok failed=$bad timeout=$timedout" \
       -- agent/agents \
       && log "committed round output (not pushed)"
   fi

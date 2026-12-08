@@ -213,7 +213,7 @@ def test_prunes_regex_rejects_arabic_indic_digits() -> None:
 
 _ROUND_HELPERS_START = "# ── round id and sweep order"
 _ROUND_HELPERS_END = "# ── 1. interval gate"
-_EXPORT_LINE = 'export SWIL_ROUND_ID="$(date -u -r "$now_epoch" +%Y%m%dT%H%M%SZ)-r"'
+_EXPORT_LINE = 'export SWIL_ROUND_ID="$(fmt_epoch "$now_epoch" -u +%Y%m%dT%H%M%SZ)-r"'
 
 
 def _round_helpers() -> str:
