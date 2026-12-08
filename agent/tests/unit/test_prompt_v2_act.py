@@ -340,7 +340,7 @@ def test_the_tail_is_the_spec_text_after_the_material(rhythm: RhythmDecision, he
 
 def test_no_model_label_appears_in_a_fully_populated_v2_prompt() -> None:
     labels = roster_model_labels()
-    assert {"claude", "codex", "grok", "cursor"} <= labels
+    assert {"claude", "codex", "grok"} <= labels
     root = _item(1, comments=3)
     sources = ActSources(
         board_posts=[root],

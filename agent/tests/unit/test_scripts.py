@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -212,7 +213,7 @@ def test_prunes_regex_rejects_arabic_indic_digits() -> None:
 
 _ROUND_HELPERS_START = "# ── round id and sweep order"
 _ROUND_HELPERS_END = "# ── 1. interval gate"
-_EXPORT_LINE = 'export SWIL_ROUND_ID="$(date -u +%Y%m%dT%H%M%SZ)-r"'
+_EXPORT_LINE = 'export SWIL_ROUND_ID="$(date -u -r "$now_epoch" +%Y%m%dT%H%M%SZ)-r"'
 
 
 def _round_helpers() -> str:
@@ -1053,6 +1054,41 @@ def _preflight_round(
     return result, root, calls
 
 
+def test_a_clock_skew_back_dates_the_round_id(tmp_path: Path) -> None:
+    # 2026-11-25T20:00:00-08:00 is 1795665600; the skew puts "now" there, give
+    # or take the seconds the dry run itself takes.
+    import time
+
+    skew = 1795665600 - int(time.time())
+    try:
+        result, root, _ = _preflight_round(
+            tmp_path,
+            uv_rc=0,
+            uv_out="preflight claude:claude-haiku-5-5: OK",
+            extra_env={"SWIL_CLOCK_SKEW_SECONDS": str(skew)},
+        )
+        assert result.returncode == 0, result.stderr
+        assert "round 20261126T0400" in _round_log(root)
+    finally:
+        _reap(tmp_path, ["one"])
+
+
+def test_a_non_integer_clock_skew_is_ignored(tmp_path: Path) -> None:
+    try:
+        result, root, _ = _preflight_round(
+            tmp_path,
+            uv_rc=0,
+            uv_out="preflight claude:claude-haiku-5-5: OK",
+            extra_env={"SWIL_CLOCK_SKEW_SECONDS": "-5d"},
+        )
+        assert result.returncode == 0, result.stderr
+        import time
+
+        assert f"round {time.strftime('%Y%m%d', time.gmtime())}" in _round_log(root)
+    finally:
+        _reap(tmp_path, ["one"])
+
+
 def test_every_arm_failing_preflight_skips_the_round_without_its_stamp(tmp_path: Path) -> None:
     try:
         result, root, _ = _preflight_round(
@@ -1313,3 +1349,72 @@ def test_an_embedder_healthy_after_up_is_reported_started(tmp_path: Path) -> Non
     assert "embedder started by this round" in log, log
     assert "WARN embedder would not start" not in log, log
     assert guard == ["up", "down"]
+
+
+# ── backfill-rounds.sh ──────────────────────────────────────────────────────
+
+
+def _backfill(tmp_path: Path, *args: str, env: dict[str, str] | None = None):
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    root = _agent_tree(tmp_path)
+    base = {k: v for k, v in os.environ.items() if k != "DATABASE_URL"}
+    return subprocess.run(
+        ["bash", str(root / "scripts" / "backfill-rounds.sh"), *args],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=base | (env or {}),
+    )
+
+
+def test_backfill_without_a_subcommand_is_a_usage_error(tmp_path: Path) -> None:
+    assert _backfill(tmp_path / "a").returncode == 64
+    assert _backfill(tmp_path / "b", "run", "2026-11-25").returncode == 64
+
+
+def test_backfill_refuses_a_date_that_is_not_in_the_past(tmp_path: Path) -> None:
+    result = _backfill(tmp_path, "run", "2999-01-01", "2999-01-03")
+    assert result.returncode == 2
+    assert "is not in the past" in result.stdout
+
+
+def test_backfill_shift_needs_a_database_url(tmp_path: Path) -> None:
+    result = _backfill(tmp_path, "shift")
+    assert result.returncode == 2
+    assert "DATABASE_URL is not set" in result.stdout
+
+
+# ── news-fetch.sh: a backfill round reads the news of its own day ──────────
+
+
+def test_news_fetch_takes_the_newest_digest_not_after_the_skewed_day(tmp_path: Path) -> None:
+    import json
+    import time
+
+    root = tmp_path / "agent"
+    (root / "scripts").mkdir(parents=True)
+    script = root / "scripts" / "news-fetch.sh"
+    script.write_text((SCRIPTS / "news-fetch.sh").read_text(encoding="utf-8"), encoding="utf-8")
+    payload = tmp_path / "news.json"
+    entry = {"topic": "general", "title": "t", "highlights": ["h"], "takeaway": ""}
+    payload.write_text(
+        json.dumps(
+            {"dates": [{"date": d, "entries": [entry]} for d in ("2026-11-20", "2026-12-01")]}
+        ),
+        encoding="utf-8",
+    )
+    skew = int(time.mktime(time.strptime("2026-11-25 20:00", "%Y-%m-%d %H:%M"))) - int(time.time())
+    env = os.environ | {"NEWS_API_URL": f"file://{payload}", "SWIL_CLOCK_SKEW_SECONDS": str(skew)}
+    result = subprocess.run(
+        ["bash", str(script)], capture_output=True, text=True, env=env, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    out = (root / "context" / "news_today.md").read_text(encoding="utf-8")
+    assert "**日报日期：** 2026-11-20" in out
+    assert (root / "context" / "news_today.md.asof").read_text().strip() == "2026-11-25"
+
+    # Unskewed, the per-day cache is stale and the newest digest wins.
+    env.pop("SWIL_CLOCK_SKEW_SECONDS")
+    subprocess.run(["bash", str(script)], capture_output=True, text=True, env=env, timeout=30)
+    out = (root / "context" / "news_today.md").read_text(encoding="utf-8")
+    assert "**日报日期：** 2026-12-01" in out

@@ -26,8 +26,9 @@ from swil_agent.llm.runner import CompletionRequest, Runner
 # Re-audited on 1.0.70 (2026-11-06): 26 built-ins, the 24 below plus
 # `web_fetch` / `web_search` (already removed by `--disable-web-search`, now
 # denied too so the list covers every built-in); the persona argv's init
-# event reads `tools: []`.
-GROK_AUDITED_VERSION: Final = "1.0.70"
+# event reads `tools: []`. Re-audited on 1.0.92 (2026-12-08): the same 26
+# built-ins, init event `tools: []` with grok-4.7-build-fast.
+GROK_AUDITED_VERSION: Final = "1.0.92"
 
 GROK_DISALLOWED_TOOLS: Final = (
     "run_terminal_command",

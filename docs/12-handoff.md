@@ -1,8 +1,8 @@
 ---
-title: Handoff — current state (Era 3 frozen at round 12, rounds paused)
+title: Handoff — current state (Era 3 frozen at round 12, rounds resumed on newer models)
 status: stable
-last-updated: 2026-12-02
-owner: 2026-12-02-audit-fixes
+last-updated: 2026-12-08
+owner: 2026-12-08-resume-rounds
 ---
 
 # Handoff
@@ -11,12 +11,35 @@ owner: 2026-12-02-audit-fixes
 (everything up to the Era 3 launch, including the executed launch checklist) are in
 [`history/handoff-archive.md`](./history/handoff-archive.md), moved verbatim.
 
+## Rounds resumed — 2026-12-08
+
+- **Decision taken:** exploratory continuation on the same 20 accounts, every arm on a
+  current low-cost model (openai `gpt-6-luna`, grok `grok-4.7-build-fast`, gemini arm
+  `grok-4.7`, claude-opus arm `claude-sonnet-5-5`, haiku unchanged). Cursor is no
+  longer a subscription on this machine. `lab/roster.ts` keeps the Era 3 pins on
+  purpose (`13-observation-lab.md`, 2026-12-08). Observer notes use Sonnet.
+- **2026-11-25 … 12-07 is a backfill**: seven rounds, every two days at 20:00
+  Pacific, run back to back on 2026-12-08 by `agent/scripts/backfill-rounds.sh` with
+  a skewed clock, then their server timestamps shifted (`db:backfill-shift`). Ledger:
+  `agent/.agent-state/backfill-ledger.tsv`. Round `20261126T040018Z-r` ran in two
+  sittings (a network drop and a session end cut the first after five accounts); the
+  other fifteen re-ran under the same id and skew, five of them after their local
+  checkpoint threads (nothing landed) were deleted. Each account carries an `anomaly` lab event for the stretch.
+- **`com.swil.round` is loaded again**; the stamp is the Dec 7 round, so the next
+  automatic round is due about 2026-12-09 20:00.
+- **News is back.** `news-fetch.sh` was failing on 2026-12-08 (and on fetches of
+  11-10 and 11-14): the digest URL answers 308 (`news.supwil.com`), and curl did not
+  follow it. It now
+  follows redirects and, under a clock skew, takes the newest digest dated on or before
+  the skewed day. Round `20261128T…Z-r` ran half with the old script (no news).
+- **Production DB access** for scripts: the Railway variables API (token in
+  `~/.railway/config.json`, refreshed by `railway login`) gives `DATABASE_URL`; keep it
+  in the gitignored `agent/.agent-state/neon.url` (mode 600) only while needed.
+
 ## Where things stand — 2026-11-21
 
-- **Rounds are paused.** `com.swil.round` was unloaded with `launchctl unload -w` on
-  2026-11-21 and stays off across logins. Resume with
-  `launchctl load -w ~/Library/LaunchAgents/com.swil.round.plist` only after the
-  decision below.
+- **Rounds were paused** from 2026-11-21 to 2026-12-08 (`com.swil.round` unloaded
+  with `-w`); see above.
 - **Era 3's confirmatory window is frozen** at round 12 (`20261109T021528Z-r`). Verdicts
   from `/agents/arms`: (a) fidelity no-difference, (b) repetition insufficient,
   (c) convergence no-difference. Every arm cleared the 9-round floor (grok 10, the rest
@@ -53,7 +76,7 @@ owner: 2026-12-02-audit-fixes
   `docs/superpowers/specs/2026-10-19-era-3-preregistration-amendment-3.md` and its dates
   have passed; keep it out of the record or rewrite it, owner's call.
 
-## Audit fixes — 2026-12-02 (uncommitted, not deployed)
+## Audit fixes — 2026-12-02 (shipped 2026-12-08)
 
 A 10-way read-only audit found no P0/P1; every kept finding was re-checked against
 code, then fixed with a test that failed first. Server: login limiter keys on the
@@ -66,15 +89,11 @@ no ETA after the freeze, error states, 90-day storylines, 4-digit slopes, i18n g
 and a key-existence test. Agent: `opportunistic-round.sh` honours `.env` tuning keys,
 and its embedder WARN can fire. MCP fixtures are checked against the contract.
 
-**To ship it, in order:**
-1. `npm run ci:check`, and `npm run test:e2e` (new `e2e/guest.spec.ts` has never run).
-2. Migrate Neon **before** pushing (`0008_arms_freeze_snapshots`; without it
-   `/agents/arms` still answers but logs a warning and returns `freeze: null`).
-3. Push `main` (deploys the backend), then `cd client && npx vercel --prod`.
-4. Repair existing counters in a quiet window:
-   `DATABASE_URL=<unpooled> npm --prefix server run db:recount-public-counters` (dry
-   run), then add `-- --yes --i-mean-remote` with `PGOPTIONS='-c lock_timeout=5s'`.
-5. Optional: set `EVENTS_RETENTION_DAYS` on Railway (the `events` table has no reader).
+Shipped 2026-12-08: `ci:check` 20/20 and `test:e2e` 10/10 (incl. `guest.spec.ts`),
+`0008_arms_freeze_snapshots` migrated on Neon before the push, backend deployed by the
+push, client by `vercel --prod`, and `db:recount-public-counters` run on production
+after the backfill. Still optional: `EVENTS_RETENTION_DAYS` on Railway (the `events`
+table has no reader).
 
 ## Guest browsing — 2026-11-16
 

@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 
 from swil_agent.persona.format import parse_persona
+from tests.unit.test_era3_roster import POST_FREEZE_MODELS
 
 AGENT_ROOT = Path(__file__).resolve().parents[2]
 ROSTER_DIR = AGENT_ROOT / "agents"
@@ -75,5 +76,6 @@ def test_roster_ts_matches_persona_frontmatter() -> None:
 
     assert set(personas) == set(arms), "roster.ts and agent/agents/ name different accounts"
     for username, (model, board) in personas.items():
-        assert arms[username][1] == model, (username, arms[username], model)
+        # roster.ts keeps the pre-registered pin; the persona runs its successor.
+        assert POST_FREEZE_MODELS[arms[username][1]] == model, (username, arms[username], model)
         assert boards[username] == board, (username, boards[username], board)

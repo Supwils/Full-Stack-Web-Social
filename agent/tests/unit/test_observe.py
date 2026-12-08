@@ -1,4 +1,4 @@
-"""`swil-agent observe` (lab v2 §5): one isolated claude-opus-5-5 note per round."""
+"""`swil-agent observe` (lab v2 §5): one isolated claude-sonnet-5-5 note per round."""
 
 from __future__ import annotations
 
@@ -78,7 +78,7 @@ class Server:
 
 def test_the_prompt_is_the_golden_and_the_constants_are_pinned() -> None:
     assert GOLDEN.read_text(encoding="utf-8").rstrip("\n") == OBSERVER_SYSTEM
-    assert OBSERVER_MODEL == "claude-opus-5-5"
+    assert OBSERVER_MODEL == "claude-sonnet-5-5"
     assert OBSERVER_PROMPT_VERSION == "observer-v1"
 
 
@@ -103,7 +103,7 @@ def test_one_isolated_tool_less_claude_call_then_the_put() -> None:
     assert call.argv[:4] == ["claude", "-p", "--tools", ""]
     flags = call.argv[4 : 4 + len(CLAUDE_ISOLATION_FLAGS)]
     assert tuple(flags) == CLAUDE_ISOLATION_FLAGS
-    assert call.argv[call.argv.index("--model") + 1] == "claude-opus-5-5"
+    assert call.argv[call.argv.index("--model") + 1] == "claude-sonnet-5-5"
     assert call.timeout == OBSERVER_TIMEOUT == 300.0
     assert_isolated_cwd(call)
     assert json.loads(call.stdin or "") == {k: v for k, v in DIGEST.items() if k != "observation"}
@@ -113,7 +113,7 @@ def test_one_isolated_tool_less_claude_call_then_the_put() -> None:
     assert put.headers["X-Lab-Observer-Token"] == TOKEN
     assert json.loads(put.content) == {
         "text": "这一轮 @xiaoman 写了夜班。",
-        "model": "claude-opus-5-5",
+        "model": "claude-sonnet-5-5",
         "digestHash": HASH,
         "promptVersion": "observer-v1",
     }

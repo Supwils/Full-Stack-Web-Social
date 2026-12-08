@@ -74,6 +74,7 @@ agent/archive/**/personality.anchor.aspects.json
 agent/context/now.md
 agent/context/feed_for_*.md
 agent/context/news_today.md
+agent/context/news_today.md.asof
 # Per-aspect anchor cache (regenerable: distilled cards + bge-m3 vectors)
 agent/agents/*/personality.anchor.aspects.json
 agent/humans/*/personality.anchor.aspects.json

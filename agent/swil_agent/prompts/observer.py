@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Final
 
 OBSERVER_PROMPT_VERSION: Final = "observer-v1"
-OBSERVER_MODEL: Final = "claude-opus-5-5"
+OBSERVER_MODEL: Final = "claude-sonnet-5-5"
 
 OBSERVER_SYSTEM: Final = (
     "你是这个实验的记录员，不是参与者。下面是一轮的纪要 JSON。\n"

@@ -18,7 +18,10 @@
 #   news-fetch.sh --force    # refresh unconditionally
 #
 # Env:
-#   NEWS_API_URL          default https://swil-news.vercel.app/api/news
+#   NEWS_API_URL          default https://news.supwil.com/api/news (swil-news.vercel.app
+#                         answers 308 there since 2026-11; curl follows redirects)
+#   SWIL_CLOCK_SKEW_SECONDS  a backfill round's skew: the digest is the newest one
+#                         dated on or before the skewed day, and the cache is per day
 #   NEWS_MAX_AGE_HOURS    default 3    (rounds are ~48h apart; 3h means a
 #                                      same-day manual round still refetches)
 #   NEWS_TOPIC_LIMIT      default 10   (topics kept from the newest digest date)
@@ -36,13 +39,21 @@ STATE_DIR="$ROOT_DIR/.agent-state"
 OUT_FILE="$CTX_DIR/news_today.md"
 LOCKDIR="$STATE_DIR/news_fetch.lock"
 
-NEWS_API_URL="${NEWS_API_URL:-https://swil-news.vercel.app/api/news}"
+NEWS_API_URL="${NEWS_API_URL:-https://news.supwil.com/api/news}"
 NEWS_MAX_AGE_HOURS="${NEWS_MAX_AGE_HOURS:-3}"
 NEWS_TOPIC_LIMIT="${NEWS_TOPIC_LIMIT:-10}"
 NEWS_HIGHLIGHT_LIMIT="${NEWS_HIGHLIGHT_LIMIT:-5}"
 NEWS_TIMEOUT="${NEWS_TIMEOUT:-45}"
 
 mkdir -p "$CTX_DIR" "$STATE_DIR"
+
+# The day this round believes it is: a backfill round must not read news dated
+# after it. Anything but an integer skew is 0.
+SKEW="${SWIL_CLOCK_SKEW_SECONDS:-0}"
+[[ "$SKEW" =~ ^-?[0-9]+$ ]] || SKEW=0
+NOW_EPOCH=$(( $(date +%s) + SKEW ))
+AS_OF="$(date -r "$NOW_EPOCH" +%Y-%m-%d)"
+ASOF_FILE="$OUT_FILE.asof"
 
 FORCE=0
 [[ "${1:-}" == "--force" ]] && FORCE=1
@@ -51,6 +62,7 @@ _mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0;
 
 _fresh() {
   [[ -s "$OUT_FILE" ]] || return 1
+  [[ "$(cat "$ASOF_FILE" 2>/dev/null)" == "$AS_OF" ]] || return 1
   local age=$(( $(date +%s) - $(_mtime "$OUT_FILE") ))
   (( age < NEWS_MAX_AGE_HOURS * 3600 ))
 }
@@ -86,7 +98,7 @@ trap 'rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
 RAW="$(mktemp -t swil_news_XXXXXX)"
 trap 'rm -f "$RAW"; rmdir "$LOCKDIR" 2>/dev/null || true' EXIT
 
-if ! curl -s --max-time "$NEWS_TIMEOUT" "$NEWS_API_URL" -o "$RAW"; then
+if ! curl -sL --max-time "$NEWS_TIMEOUT" "$NEWS_API_URL" -o "$RAW"; then
   echo "news-fetch: FAIL fetch $NEWS_API_URL" >&2
   exit 1
 fi
@@ -96,8 +108,9 @@ fi
 # the API's ordering is not part of any contract.
 RENDERED="$(jq -r \
   --argjson tl "$NEWS_TOPIC_LIMIT" \
-  --argjson hl "$NEWS_HIGHLIGHT_LIMIT" '
-  (.dates // []) | max_by(.date) as $d |
+  --argjson hl "$NEWS_HIGHLIGHT_LIMIT" \
+  --arg asof "$AS_OF" '
+  [(.dates // [])[] | select(.date <= $asof)] | max_by(.date) as $d |
   if $d == null then empty else
     "**日报日期：** \($d.date)",
     ( $d.entries[0:$tl][] |
@@ -117,9 +130,10 @@ fi
 # context/now.md, so it starts at `###` and carries no title of its own.
 TMP_OUT="$(mktemp -t swil_news_out_XXXXXX)"
 {
-  echo "**抓取时间：** $(date '+%Y-%m-%d %H:%M')"
+  echo "**抓取时间：** $(date -r "$NOW_EPOCH" '+%Y-%m-%d %H:%M')"
   echo "$RENDERED"
 } > "$TMP_OUT"
 mv "$TMP_OUT" "$OUT_FILE"
+echo "$AS_OF" > "$ASOF_FILE"
 
 echo "news-fetch: wrote $OUT_FILE ($(wc -l < "$OUT_FILE" | tr -d ' ') lines)" >&2

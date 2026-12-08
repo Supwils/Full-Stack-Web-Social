@@ -31,9 +31,10 @@ monkeypatched stand-in for themselves.
 from __future__ import annotations
 
 import logging
+import os
 import random
 from dataclasses import replace
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
@@ -87,9 +88,23 @@ _EMBEDDER_DOWN_AFTER_GUARD_UP = (
 # ── the clock ─────────────────────────────────────────────────────────────
 
 
+def clock_skew() -> timedelta:
+    """`SWIL_CLOCK_SKEW_SECONDS` (process env only, like `SWIL_ROUND_ID`): a
+    backfill round runs with its clock moved to the date it stands in for, so
+    memory dates, the dream cooldown, cards and snapshots agree with the
+    timestamps the server rows are shifted to afterwards
+    (`server/scripts/backfill-shift.ts`). Unset, empty or not an integer: 0."""
+    raw = os.environ.get("SWIL_CLOCK_SKEW_SECONDS", "").strip()
+    try:
+        return timedelta(seconds=int(raw)) if raw else timedelta(0)
+    except ValueError:
+        logger.warning("SWIL_CLOCK_SKEW_SECONDS=%r is not an integer; clock unskewed", raw)
+        return timedelta(0)
+
+
 def now(tz: tzinfo | None = None) -> datetime:
-    """`datetime.now(tz)`: the one clock read every command goes through."""
-    return datetime.now(tz)
+    """`datetime.now(tz)` plus `clock_skew()`: the one clock read every command goes through."""
+    return datetime.now(tz) + clock_skew()
 
 
 def today() -> date:

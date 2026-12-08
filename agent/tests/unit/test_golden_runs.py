@@ -844,7 +844,7 @@ def _v2_requests() -> list[tuple[str, dict[str, Any]]]:
 
 def test_no_model_label_reaches_a_v2_prompt() -> None:
     labels = roster_model_labels() | {"claude", "opus"}  # + the golden persona's own model
-    assert {"claude", "codex", "grok", "cursor"} <= labels
+    assert {"claude", "codex", "grok"} <= labels
     requests = _v2_requests()
     assert requests
     for name, request in requests:

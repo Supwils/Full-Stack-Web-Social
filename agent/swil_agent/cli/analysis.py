@@ -529,7 +529,7 @@ def observe(
 ) -> None:
     """Write the machine observer note for one round (lab v2 §5).
 
-    GET the round's digest, ONE isolated claude-opus-5-5 completion (tool-less,
+    GET the round's digest, ONE isolated claude-sonnet-5-5 completion (tool-less,
     like every model call), PUT the note with LAB_OBSERVER_TOKEN. Re-running
     replaces the note. Exit 0 written (or printed with --dry-run), 64 bad round
     id, 66 no such round, 75 token unset, server or model down (a non-zero exit

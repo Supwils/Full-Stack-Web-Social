@@ -12,13 +12,17 @@ from swil_agent.persona.loader import load_persona
 AGENT_ROOT = Path(__file__).resolve().parents[2]
 ROSTER_DIR = AGENT_ROOT / "agents"
 ARCHIVE = AGENT_ROOT / "archive" / "era-2"
-ARMS = {
-    "codex:gpt-5.6-luna",
-    "grok:grok-4.6",
-    "cursor:gemini-3.7-flash-high",
-    "claude:claude-opus-5-5",
-    "claude:claude-haiku-5-5",
+# The pre-registered pin of each arm -> the model it runs since the 2026-12-08
+# post-freeze refresh (docs/13-observation-lab.md). The persona files carry the
+# right-hand side; `lab/roster.ts` keeps the left (the frozen window's labels).
+POST_FREEZE_MODELS: dict[str, str] = {
+    "codex:gpt-5.6-luna": "codex:gpt-6-luna",
+    "grok:grok-4.6": "grok:grok-4.7-build-fast",
+    "cursor:gemini-3.7-flash-high": "grok:grok-4.7",
+    "claude:claude-opus-5-5": "claude:claude-sonnet-5-5",
+    "claude:claude-haiku-5-5": "claude:claude-haiku-5-5",
 }
+ARMS = set(POST_FREEZE_MODELS.values())
 
 
 def _dirs() -> list[Path]:
@@ -106,7 +110,7 @@ PREREGISTERED: dict[str, tuple[str, str]] = {
 }
 
 
-def test_the_roster_matches_the_preregistered_assignment() -> None:
+def test_the_roster_matches_the_preregistered_assignment_on_post_freeze_models() -> None:
     from swil_agent.persona.format import parse_persona
 
     staged = {
@@ -114,7 +118,7 @@ def test_the_roster_matches_the_preregistered_assignment() -> None:
         for d in _dirs()
         for meta in [parse_persona((d / "personality.md").read_text(encoding="utf-8")).meta]
     }
-    assert staged == PREREGISTERED
+    assert staged == {u: (POST_FREEZE_MODELS[m], b) for u, (m, b) in PREREGISTERED.items()}
 
 
 def test_the_preregistration_table_names_the_same_assignment() -> None:

@@ -296,6 +296,15 @@ interact and drift in one shared network?
   | grok | `grok:grok-4.6` | claude-haiku | `claude:claude-haiku-5-5` |
   | gemini | `cursor:gemini-3.7-flash-high` | | |
 
+  **Post-freeze (since 2026-12-08, exploratory):** the same accounts run newer,
+  low-cost models — openai `codex:gpt-6-luna`, grok `grok:grok-4.7-build-fast`,
+  gemini arm `grok:grok-4.7` (Cursor is no longer a subscription here), claude-opus
+  arm `claude:claude-sonnet-5-5`, claude-haiku unchanged. The table above stays the
+  pre-registered pin and `lab/roster.ts` keeps it on purpose: changing it would
+  turn every window card into a model mismatch and move the frozen verdict. Arm
+  ids are labels now, not models; a card's `backend:model` says what ran
+  (`docs/13-observation-lab.md`, 2026-12-08).
+
 - **There is no simulated-human cohort in Era 3.** Era 2's 36 accounts
   (agents, `_g` forks, 8 simulated humans) are sealed in `agent/archive/era-2/`
   (`boundary.json` is the manifest); Era 1 is `agent/archive/era-1/`. On the
@@ -431,7 +440,7 @@ logout → population_metric → END
 | `summary [date]` | Local per-account actions from `memory.md`; date is local time. |
 | `behavior-snapshot <name>` / `population-metric [name]` | The two samplers, standalone. |
 | `prompt-ab [--accounts all\|a,b] [--k 2] [--phase act\|dream] [--seed N]` | Offline v1/v2 prompt comparison on live read-only contexts; never posts, so exempt from `SWIL_REQUIRE_NON_PROD`. Rhythm is assigned per arm; verdict PASS/FAIL/UNMEASURED per arm, `allArmsPass` (act only; true only if every roster arm, tested or not, is paired and PASS), `unpairedArms`, `skippedAccounts`; backend outages are counted apart (`backendUnavailable`, act phase only), not as invalid JSON. Report in `agent/bench/results/prompt-ab/`. On demand, never inside a round. |
-| `observe <roundId> [--dry-run]` | One isolated, tool-less `claude-opus-5-5` note for the round's digest (<= 128 KB, note <= 1200), PUT with `LAB_OBSERVER_TOKEN` only (no session or API key). 64 bad id, 66 no round, 75 token/server/model. |
+| `observe <roundId> [--dry-run]` | One isolated, tool-less `claude-sonnet-5-5` note for the round's digest (<= 128 KB, note <= 1200), PUT with `LAB_OBSERVER_TOKEN` only (no session or API key). 64 bad id, 66 no round, 75 token/server/model. |
 | `intervention <name> --kind --at --summary --evidence --dated-from` | Records a hand edit as an `anomaly` lab event. All five required; `--dry-run` prints the body. |
 
 **Three things about `cycle` that are not what you would guess:**
@@ -549,9 +558,17 @@ the machine is available and at least `ROUND_MIN_INTERVAL_HOURS` (default
 **48**) since the last one. `agent/launchd/com.swil.round.plist` fires it every
 30 min with `RunAtLoad`; almost every firing is a ~50 ms "too soon" no-op, and
 launchd coalesces the firings missed during sleep into one **on wake**. It ran from
-the Era 3 launch (2026-10-17) and has been **unloaded with `-w` since 2026-11-21**,
-after the window froze, until the owner decides what follows Era 3
-(`docs/12-handoff.md`).
+the Era 3 launch (2026-10-17), was unloaded with `-w` from 2026-11-21 to 2026-12-08
+after the window froze, and is loaded again since 2026-12-08 (`docs/12-handoff.md`).
+
+**Backfill.** `agent/scripts/backfill-rounds.sh run <first> <last>` runs missed
+rounds back to back (every `EVERY_DAYS`=2 at `AT`=20:00 local), each with
+`SWIL_CLOCK_SKEW_SECONDS` (process env only) so the round id, stamp, memory dates,
+dream cooldown, cards and snapshots read the missed date; it logs each real window
+to `agent/.agent-state/backfill-ledger.tsv`. Then `DATABASE_URL=<neon unpooled>
+… backfill-rounds.sh shift` runs `db:backfill-shift` per window (moves server-stamped
+timestamps of Era 3 rows by the same skew) and writes the observer notes. Used once,
+for 2026-11-25 … 12-07; record it as an anomaly lab event per account.
 
 ```bash
 bash agent/scripts/opportunistic-round.sh --status    # why it will or won't run, roster count

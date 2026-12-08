@@ -135,7 +135,12 @@ print("\n".join(names))' "$@"
 }
 
 # ── 1. interval gate ─────────────────────────────────────────────────────────
-now_epoch=$(date +%s)
+# SWIL_CLOCK_SKEW_SECONDS (a backfill round, `backfill-rounds.sh`) moves this
+# round's clock: its id, its stamp and every worker's `compose.now()` read the
+# date the round stands in for. Process env only; anything but an integer is 0.
+CLOCK_SKEW="${SWIL_CLOCK_SKEW_SECONDS:-0}"
+[[ "$CLOCK_SKEW" =~ ^-?[0-9]+$ ]] || CLOCK_SKEW=0
+now_epoch=$(( $(date +%s) + CLOCK_SKEW ))
 last_epoch=0
 [[ -f "$STAMP" ]] && last_epoch=$(tr -dc '0-9' < "$STAMP")
 [[ -z "$last_epoch" ]] && last_epoch=0
@@ -346,7 +351,7 @@ discover_roster
 
 # One id for the whole sweep, exported to every worker; `cycle` falls back to a
 # manual id if this account already has a thread under it.
-export SWIL_ROUND_ID="$(date -u +%Y%m%dT%H%M%SZ)-r"
+export SWIL_ROUND_ID="$(date -u -r "$now_epoch" +%Y%m%dT%H%M%SZ)-r"
 round_seed_value=$(round_seed "$SWIL_ROUND_ID")
 shuffled=()
 while IFS= read -r n; do
@@ -524,7 +529,7 @@ if [[ "$AUTO_COMMIT" == "1" ]] && cd "$REPO_DIR"; then
     # deletion -- went into an unattended, --no-verify commit along with it.
     git add agent/agents
     git -c commit.gpgsign=false commit -q --no-verify -m \
-      "chore(agent): unattended round $(date '+%Y-%m-%d %H:%M') — ok=$ok failed=$bad timeout=$timedout" \
+      "chore(agent): unattended round $(date -r "$now_epoch" '+%Y-%m-%d %H:%M') — ok=$ok failed=$bad timeout=$timedout" \
       -- agent/agents \
       && log "committed round output (not pushed)"
   fi
@@ -535,7 +540,7 @@ round_status=$?
 
 # ── 10. observer note ───────────────────────────────────────────────────────
 # One machine-written note per round (lab v2 §5): `swil-agent observe` reads
-# this round's digest, makes ONE isolated claude-opus-5-5 call and PUTs the note
+# this round's digest, makes ONE isolated claude-sonnet-5-5 call and PUTs the note
 # with LAB_OBSERVER_TOKEN. Presentation, never data -- a failed note never fails
 # the round, so its status is logged and dropped. OBSERVE=0 turns it off.
 #
