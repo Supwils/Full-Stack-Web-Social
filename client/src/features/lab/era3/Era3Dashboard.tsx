@@ -25,6 +25,7 @@ export function Era3Dashboard({
   range,
   agents,
   loading,
+  error = false,
   focusedUsername,
   onFocus,
   live = false,
@@ -33,6 +34,8 @@ export function Era3Dashboard({
   range: LabRange;
   agents: AgentSummaryDTO[];
   loading: boolean;
+  /** The roster read failed. */
+  error?: boolean;
   focusedUsername: string | null;
   onFocus: (u: string) => void;
   /** Live mode: refetch like the other lab queries. */
@@ -68,6 +71,7 @@ export function Era3Dashboard({
       <ArmRoster
         agents={agents}
         loading={loading}
+        error={error}
         focusedUsername={focusedUsername}
         onFocus={onFocus}
       />

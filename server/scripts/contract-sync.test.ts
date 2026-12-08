@@ -84,13 +84,17 @@ describe('contract:sync', () => {
       'client/src/contract/lab/era.ts',
       'client/src/contract/posts.ts',
       'mcp/src/contract/common.ts',
+      'mcp/src/contract/posts.ts',
       'agent/tests/contract/sampleIngest.schema.json',
       'agent/tests/contract/zetaIngest.schema.json',
     ]);
     expect(existsSync(at('client/src/contract/posts.test.ts'))).toBe(false);
-    expect(existsSync(at('mcp/src/contract/posts.ts'))).toBe(false);
+    // posts.ts is an MCP file (its wire-shape guard); lab/era.ts is not.
+    expect(read('mcp/src/contract/posts.ts')).toBe(
+      HEADER + POSTS.replace("from './common'", "from './common.js'"),
+    );
     expect(existsSync(at('mcp/src/contract/lab'))).toBe(false);
-    expect(lines.at(-1)).toBe('contract:sync — 6 written, 0 deleted');
+    expect(lines.at(-1)).toBe('contract:sync — 7 written, 0 deleted');
   });
 
   it('prefixes the header and keeps the body byte-identical', () => {
@@ -194,7 +198,7 @@ describe('contract:check', () => {
   it('passes on a synced tree', () => {
     run([]);
     expect(run(['--check'])).toBe(0);
-    expect(lines).toEqual(['contract:check — in sync (6 generated files)']);
+    expect(lines).toEqual(['contract:check — in sync (7 generated files)']);
   });
 
   it('a hand edit to a client copy → exit 1, named as stale', () => {
@@ -344,9 +348,14 @@ describe('the real repo', () => {
   it('has every generated file in sync with server/src/contract (run contract:sync)', () => {
     const real = defaultLayout();
     expect(diffLayout(real)).toEqual({ stale: [], missing: [], orphans: [], foreign: [] });
-    expect(
-      [...expectedFiles(real).keys()].some((p) => p.endsWith('mcp/src/contract/common.ts')),
-    ).toBe(true);
+    const mcp = [...expectedFiles(real).keys()].filter((p) => p.includes('mcp/src/contract/'));
+    expect(mcp.map((p) => p.slice(p.indexOf('mcp/'))).sort()).toEqual([
+      'mcp/src/contract/common.ts',
+      'mcp/src/contract/limits.ts',
+      'mcp/src/contract/messaging.ts',
+      'mcp/src/contract/posts.ts',
+      'mcp/src/contract/users.ts',
+    ]);
   });
 });
 

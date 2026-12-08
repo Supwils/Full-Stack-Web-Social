@@ -169,7 +169,7 @@ describe('swilFetch', () => {
     expect(parseRetryAfter(null, now)).toBeUndefined();
   });
 
-  it('treats 204 as undefined (unlike/unfollow)', async () => {
+  it('treats 204 as undefined (unfollow, unbookmark; unlike answers 200 with a body)', async () => {
     mockFetchOnce(204, undefined);
     await expect(api.setLike(cfg, 'post', 'a'.repeat(24), false)).resolves.toBeUndefined();
   });

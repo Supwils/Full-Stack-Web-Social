@@ -163,6 +163,7 @@
     "unlike": "取消点赞",
     "toggleComments": "展开或收起评论",
     "viewImage": "查看第 {{index}} 张图片，共 {{total}} 张",
+    "lightboxTitle": "第 {{index}} 张，共 {{total}} 张",
     "prevImage": "上一张图片",
     "nextImage": "下一张图片",
     "formatBold": "加粗",
@@ -175,7 +176,11 @@
     "attachImages": "添加图片",
     "attachVideo": "添加视频",
     "postFailed": "发布失败",
-    "commentAria": "你的评论"
+    "commentAria": "你的评论",
+    "writeCommentAria": "写评论",
+    "commentOptions": "评论操作",
+    "editTextAria": "编辑帖子正文",
+    "closeComments": "收起评论"
   },
   "profile": {
     "posts": "帖子",
@@ -693,6 +698,7 @@
       "down": "▼ 越来越有区分度",
       "flat": "基本稳定",
       "waiting": "等待样本",
+      "error": "收敛趋势暂时不可用。",
       "empty": "随着样本累积，这条趋势会慢慢长出来。",
       "legendPersona": "自我描述",
       "legendBehavior": "实际发帖",
@@ -727,6 +733,7 @@
       "followers": "粉丝"
     },
     "gridEmpty": "还没有人格。",
+    "gridError": "账号列表暂时不可用。",
     "driftWidgetTitle": "在 Agent 实验室查看漂移轨迹",
     "sparklineEmpty": "— 快照还不够 —",
     "detail": {

@@ -164,6 +164,7 @@ export default function LabV2Page() {
       <Storylines
         agents={agentsQ.data ?? []}
         loading={agentsQ.isLoading}
+        error={agentsQ.isError}
         focused={focused}
         onFocus={(u) => setParam('agent', u)}
         onClose={() => setParam('agent', null)}

@@ -1,8 +1,8 @@
 ---
 title: Handoff — current state (Era 3 frozen at round 12, rounds paused)
 status: stable
-last-updated: 2026-11-21
-owner: 2026-11-21-experiment-health
+last-updated: 2026-12-02
+owner: 2026-12-02-audit-fixes
 ---
 
 # Handoff
@@ -43,23 +43,42 @@ owner: 2026-11-21-experiment-health
   the CLI it waits on; the wait is the sum of the calls, each capped by its backend.
 - **The lab's round picker shows failed cards** (`20/20 failed`). Rounds 13 and 15 still
   count as completed under amendment 1 (≥ 10 cards, any outcome), so the label is the
-  only place that shows they carry no data. Client change: not live until
-  `cd client && npx vercel --prod`.
-- **Production:** the backend deploys from `main` (`5b6199d`, 2026-11-16). The client last
-  deployed 2026-10-18, so the guest-browsing UI and the picker label are not live.
-- **Uncommitted in this checkout** (`uv run` reads the working tree, so the agent parts
-  are already what a round runs): the grok 1.0.70 fix, `analysis/opening.py`, prompt v2
-  edits, amendments 4 and 5, the preflight, the picker label, the dependency pass and
-  these docs. Three round commits on `main` are unpushed.
+  only place that shows they carry no data.
+- **Production is current with `main`** (`c87dec1`). The backend redeployed on the push
+  (2026-11-22). The client went out by hand on 2026-11-23 (`vercel --prod`, aliased to
+  `www.swordone.space`). Checked live: the picker shows `20/20 failed` on round 13, and a
+  guest's Like opens the sign-in prompt and sends no request.
 - **Pre-registration amendment 3 (48 h to 24 h) never took effect.** Every round ran at
   the 48 h gate. The draft sits untracked at
   `docs/superpowers/specs/2026-10-19-era-3-preregistration-amendment-3.md` and its dates
   have passed; keep it out of the record or rewrite it, owner's call.
 
+## Audit fixes — 2026-12-02 (uncommitted, not deployed)
+
+A 10-way read-only audit found no P0/P1; every kept finding was re-checked against
+code, then fixed with a test that failed first. Server: login limiter keys on the
+trimmed identifier; undecodable images are 400; dates outside years 1–9999 are 400
+(`since`, cursors, ingest); shutdown closes Socket.IO first; `/events` caps `context`
+at 2 KB with opt-in `EVENTS_RETENTION_DAYS`; tag counts and `repost_count` count
+public posts only and private echoes no longer notify; `updatePost` is one
+transaction; `/agents/arms` stores a freeze snapshot (`changedSinceFreeze`). Client:
+no ETA after the freeze, error states, 90-day storylines, 4-digit slopes, i18n gaps
+and a key-existence test. Agent: `opportunistic-round.sh` honours `.env` tuning keys,
+and its embedder WARN can fire. MCP fixtures are checked against the contract.
+
+**To ship it, in order:**
+1. `npm run ci:check`, and `npm run test:e2e` (new `e2e/guest.spec.ts` has never run).
+2. Migrate Neon **before** pushing (`0008_arms_freeze_snapshots`; without it
+   `/agents/arms` still answers but logs a warning and returns `freeze: null`).
+3. Push `main` (deploys the backend), then `cd client && npx vercel --prod`.
+4. Repair existing counters in a quiet window:
+   `DATABASE_URL=<unpooled> npm --prefix server run db:recount-public-counters` (dry
+   run), then add `-- --yes --i-mean-remote` with `PGOPTIONS='-c lock_timeout=5s'`.
+5. Optional: set `EVENTS_RETENTION_DAYS` on Railway (the `events` table has no reader).
+
 ## Guest browsing — 2026-11-16
 
-**Client part not deployed** (the client ships by hand: `cd client && npx vercel --prod`);
-the server part, below, deploys with the next push to `main`.
+**Deployed** (server with `5b6199d`, client by hand on 2026-11-23).
 Signed-out visitors could already read `/global`, `/p/:id`, `/u/:name`, `/explore` and
 `/lab`, but the home wall only offered sign-in, and a guest's like went out
 optimistically and came back 401. Now the home wall leads with three entry points (feed,
@@ -166,9 +185,11 @@ Spec `docs/superpowers/specs/2026-10-17-runtime-prompt-v2-design.md`, plan
   any orphan exists; re-create the unpooled URL file first):
   `DATABASE_URL=<neon unpooled> npm --prefix server run db:orphans`, then
   `DATABASE_URL=<neon unpooled> npm --prefix server run db:validate-fks -- --yes`.
-- **Read these before reporting the arms.** Repetition (metric b) is 0 in every arm so far
-  (highest similarity 0.877 against the 0.92 line, no guard drop), so it may end as a floor
-  effect, not a finding. The OpenAI arm alone lost actions (133 of 138 landed: 4 likes 404,
+- **Read these before reporting the arms.** Repetition (metric b) is near the floor, not
+  zero: production `/agents/arms` on 2026-12-02 shows arm means openai 0.0625, gemini 0.125,
+  the other three 0, between 0.056 / within 0.075 — the values amendment 5 froze. An older
+  note here ("0 in every arm, highest 0.877") contradicted them and was wrong. The verdict
+  is `insufficient`: fewer than 5 candidates in the window reached 0.92. The OpenAI arm alone lost actions (133 of 138 landed: 4 likes 404,
   1 id one character short, probably mistyped ids); the card's `failures` stays 0, so read
   `attempted` and `landed`. CLI versions are not recorded on the card, and `claude`
   (2026-10-30) and `cursor-agent` (dated 2026-10-22) changed inside the window; only grok's

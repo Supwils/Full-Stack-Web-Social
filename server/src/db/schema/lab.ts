@@ -202,3 +202,19 @@ export const roundObservations = pgTable('round_observations', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * The arms verdict as first computed after the confirmatory window froze,
+ * one row per `frozen_at` round id, written once (`ON CONFLICT DO NOTHING`)
+ * and never updated. Data under the window can still change after the freeze
+ * (`backfill-post-vectors` files vectors under window rounds), so the live
+ * report is compared against this row instead of silently moving. `payload`
+ * is the per-metric verdict, arm summaries and input counts; `payload_hash`
+ * is the sha256 of its canonical JSON. Round ids are not a table: no FK.
+ */
+export const armsFreezeSnapshots = pgTable('arms_freeze_snapshots', {
+  frozenAt: text('frozen_at').primaryKey(),
+  payload: jsonb('payload').notNull(),
+  payloadHash: text('payload_hash').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});

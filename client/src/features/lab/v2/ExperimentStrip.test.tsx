@@ -23,7 +23,7 @@ describe('ExperimentStrip', () => {
     expect(screen.getByText('every number is provisional before round 12')).toBeTruthy();
   });
 
-  it('says the next round is due once the ETA has passed, and omits it with no sweep', () => {
+  it('says the next round is due once the ETA has passed (window not frozen), and omits it with no sweep', () => {
     const { rerender } = render(
       <ExperimentStrip
         report={report}
@@ -46,5 +46,26 @@ describe('ExperimentStrip', () => {
     );
     expect(screen.getByText('window frozen at round 12')).toBeTruthy();
     expect(screen.queryByText(/provisional/)).toBeNull();
+  });
+
+  it('shows no ETA and no due note once the window is frozen (rounds are paused)', () => {
+    const frozen = { ...report, completedRounds: 12 };
+    const { rerender } = render(
+      <ExperimentStrip
+        report={frozen}
+        rounds={makeRounds().rounds}
+        now={Date.parse('2026-12-02T00:00:00Z')}
+      />,
+    );
+    expect(screen.getByText('window frozen at round 12')).toBeTruthy();
+    expect(screen.queryByText(/next round/)).toBeNull();
+    rerender(
+      <ExperimentStrip
+        report={frozen}
+        rounds={makeRounds().rounds}
+        now={Date.parse('2026-10-18T00:00:00Z')}
+      />,
+    );
+    expect(screen.queryByText(/next round/)).toBeNull();
   });
 });

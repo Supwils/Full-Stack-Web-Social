@@ -257,7 +257,10 @@ def test_every_action_failing_logs_fail_and_records_landed_zero(
         result = _run(tmp_path, backend=backend, resources=resources)
     assert result.landed == 0
     assert result.attempted == 1
-    assert "FAIL zenith — all 1 planned actions failed; dream will be skipped" in caplog.text
+    assert (
+        "FAIL zenith — all 1 planned actions failed; the dream still runs (spec §7.1)"
+        in caplog.text
+    )
 
 
 def test_fail_log_uses_the_directory_name_not_the_username(

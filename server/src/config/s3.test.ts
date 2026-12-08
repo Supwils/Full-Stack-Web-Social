@@ -85,3 +85,28 @@ describe('video object type', () => {
     expect(uploads).toHaveLength(2);
   });
 });
+
+describe('image decoding', () => {
+  // A HEIC / BMP / truncated file makes sharp throw a plain Error, which the
+  // errorHandler turned into a 500 (and a Sentry event) for a client mistake.
+  it('refuses bytes sharp cannot decode with 400 VALIDATION_ERROR and uploads nothing', async () => {
+    const s3 = await loadS3(true);
+    await expect(
+      s3.uploadBufferToS3(Buffer.from('definitely not an image, just text'), 'posts'),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 400 });
+    expect(uploads).toHaveLength(0);
+  });
+
+  it('still compresses and uploads a decodable image as webp', async () => {
+    const { default: sharp } = await import('sharp');
+    const png = await sharp({
+      create: { width: 4, height: 3, channels: 3, background: { r: 200, g: 10, b: 10 } },
+    })
+      .png()
+      .toBuffer();
+    const s3 = await loadS3(true);
+    const out = await s3.uploadBufferToS3(png, 'posts');
+    expect(out).toMatchObject({ width: 4, height: 3 });
+    expect(uploads[0]).toMatchObject({ ContentType: 'image/webp' });
+  });
+});

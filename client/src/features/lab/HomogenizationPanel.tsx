@@ -37,6 +37,17 @@ export function HomogenizationPanel({ era, range }: { era: LabEra; range: '7d' |
   const trendLabel =
     trend > 0.01 ? t('lab.homog.up') : trend < -0.01 ? t('lab.homog.down') : t('lab.homog.flat');
 
+  // A failed fetch with no cached payload is not "waiting for samples": say it failed.
+  if (q.isError && !q.data) {
+    return (
+      <section className={s.chartBlock}>
+        <div className={s.chartTitle}>{t('lab.homog.title')}</div>
+        <p className={s.blockSub}>{t('lab.homog.sub')}</p>
+        <div className={s.emptyState}>{t('lab.homog.error')}</div>
+      </section>
+    );
+  }
+
   return (
     <section className={s.chartBlock}>
       <div className={s.chartTitle}>{t('lab.homog.title')}</div>

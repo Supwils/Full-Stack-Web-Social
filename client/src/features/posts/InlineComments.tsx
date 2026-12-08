@@ -247,7 +247,7 @@ export function InlineComments({ postId, open, indented = true }: Props) {
                     placeholder={t('post.commentPlaceholder')}
                     rows={1}
                     maxLength={LIMITS.commentText}
-                    aria-label="Write a comment"
+                    aria-label={t('post.writeCommentAria')}
                   />
                   {acTrigger && acResults.length > 0 && (
                     <AutocompleteDropdown
@@ -316,7 +316,7 @@ export function InlineComments({ postId, open, indented = true }: Props) {
                                 150,
                               )
                             }
-                            aria-label="Comment options"
+                            aria-label={t('post.commentOptions')}
                           >
                             <DotsThreeVertical size={14} weight="bold" />
                           </button>

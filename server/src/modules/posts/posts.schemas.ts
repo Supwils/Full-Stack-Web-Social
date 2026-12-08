@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { localeSchema } from '../../lib/lang';
+import { storableDateSchema } from '../../lib/dates';
 import { ID_RE, LIMITS, VISIBILITIES } from '../../contract/common';
 
 export const createPostSchema = z.object({
@@ -29,7 +30,7 @@ export const searchPostsSchema = z.object({
   q: z.string().max(LIMITS.postSearchQuery).optional(),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(30).default(20),
-  since: z.coerce.date().optional(),
+  since: storableDateSchema.optional(),
   // Without it `validate` strips `?lang=`, and the results came back untranslated.
   lang: localeSchema.optional(),
 });

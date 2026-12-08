@@ -14,7 +14,7 @@
  * `HomogenizationPointDTO` (`./lab/population`).
  */
 import { z } from 'zod';
-import { LIMITS, USERNAME_RE } from './common';
+import { LIMITS, storableDate, USERNAME_RE } from './common';
 import {
   AGENT_EVENT_ACTIONS,
   AGENT_EVENT_OUTCOMES,
@@ -46,7 +46,7 @@ const agentEventFields = z.object({
   // fact — the agent's `swil-agent intervention`, its only sender). On any other
   // type it is a 400: a backdated `cycle_run` card would change which card
   // `dedupeCards` keeps and which round `resolveRound` files a post vector under.
-  occurredAt: z.coerce.date().optional(),
+  occurredAt: storableDate.optional(),
   metrics: z
     .record(z.union([z.string(), z.number(), z.boolean(), z.null()]))
     .optional()
@@ -111,7 +111,7 @@ export const snapshotIngest = z.object({
   // The column is `vector(1024)` (bge-m3); any other length is a 400, not a 500 from pgvector.
   embedding: z.array(z.number().finite()).length(1024),
   snapshotType: z.enum(['anchor', 'dream']).default('dream'),
-  capturedAt: z.coerce.date().optional(),
+  capturedAt: storableDate.optional(),
   archivePath: z.string().max(300),
   excerpt: z.string().max(320).optional().default(''),
   diffNarrative: z.string().max(2000).optional(),
@@ -134,7 +134,7 @@ export const behaviorSnapshotIngest = z.object({
     .regex(/^[a-f0-9]+$/i, 'contentHash must be hex sha256'),
   // The column is `vector(1024)` (bge-m3); any other length is a 400, not a 500 from pgvector.
   embedding: z.array(z.number().finite()).length(1024),
-  capturedAt: z.coerce.date().optional(),
+  capturedAt: storableDate.optional(),
   postCount: z.coerce.number().int().min(0).optional().default(0),
   commentCount: z.coerce.number().int().min(0).optional().default(0),
   excerpt: z.string().max(320).optional().default(''),
@@ -164,6 +164,6 @@ export const benchmarkRunIngest = z.object({
   ruleScore: z.number().min(0).max(1).nullable().optional().default(null),
   ruleDetail: z.string().max(500).optional().default(''),
   latencyMs: z.coerce.number().int().min(0).nullable().optional().default(null),
-  capturedAt: z.coerce.date().optional(),
+  capturedAt: storableDate.optional(),
 });
 export type BenchmarkRunIngestInput = z.infer<typeof benchmarkRunIngest>;

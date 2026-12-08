@@ -55,13 +55,21 @@ export async function uploadBufferToS3(
   // .rotate() with no args reads EXIF Orientation and bakes it into pixels —
   // without it, portrait phone photos save sideways once metadata is stripped.
   // sharp strips all metadata (incl. GPS) by default, so output is geo-clean.
-  const compressed = await sharp(buffer)
-    .rotate()
-    .resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 85 })
-    .toBuffer();
-
-  const meta = await sharp(compressed).metadata();
+  // A file sharp cannot decode (HEIC, BMP, truncated, mislabelled) is the
+  // client's mistake: 400, not a plain Error that the errorHandler reports as 500.
+  let compressed: Buffer;
+  let meta: Awaited<ReturnType<ReturnType<typeof sharp>['metadata']>>;
+  try {
+    compressed = await sharp(buffer)
+      .rotate()
+      .resize({ width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 85 })
+      .toBuffer();
+    meta = await sharp(compressed).metadata();
+  } catch (err) {
+    logger.info({ err }, 'Image upload could not be decoded');
+    throw AppError.validation('Unsupported or corrupt image');
+  }
   const key = randomKey(folder, 'webp');
 
   await new Upload({

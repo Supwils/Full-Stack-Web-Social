@@ -189,6 +189,7 @@ export default function LabPage() {
           range={range}
           agents={agentsQ.data ?? []}
           loading={agentsQ.isLoading}
+          error={agentsQ.isError}
           focusedUsername={focusedUsername}
           onFocus={setFocused}
           live={liveMode}
@@ -253,6 +254,7 @@ export default function LabPage() {
               (a) => cohortFilter === 'all' || a.cohort === cohortFilter,
             )}
             loading={agentsQ.isLoading}
+            error={agentsQ.isError}
             focusedUsername={focusedUsername}
             onFocus={setFocused}
           />

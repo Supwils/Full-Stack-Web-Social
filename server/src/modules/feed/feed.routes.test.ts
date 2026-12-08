@@ -387,6 +387,16 @@ describe('feed routes', () => {
       expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
     });
 
+    // JS Date accepts a year past 9999; Drizzle then sends `+010000-…`, which
+    // Postgres rejects ("time zone displacement out of range") — a 500.
+    it.each(paths)('%s rejects a since past year 9999 with a 400', async (path, params) => {
+      const { error } = await runRoute(feedRouter, path, 'get', {
+        params,
+        query: { since: '+010000-01-01T00:00:00Z' },
+      });
+      expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+    });
+
     it('user posts route rejects a non-date since with a 400', async () => {
       const { error } = await runRoute(userPostsRouter, '/', 'get', {
         params: { username: 'alice' },

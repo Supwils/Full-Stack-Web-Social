@@ -163,6 +163,7 @@
     "unlike": "Unlike",
     "toggleComments": "Toggle comments",
     "viewImage": "View image {{index}} of {{total}}",
+    "lightboxTitle": "Image {{index}} of {{total}}",
     "prevImage": "Previous image",
     "nextImage": "Next image",
     "formatBold": "Bold",
@@ -175,7 +176,11 @@
     "attachImages": "Attach images",
     "attachVideo": "Attach video",
     "postFailed": "Post failed",
-    "commentAria": "Your comment"
+    "commentAria": "Your comment",
+    "writeCommentAria": "Write a comment",
+    "commentOptions": "Comment options",
+    "editTextAria": "Edit post text",
+    "closeComments": "Close comments"
   },
   "profile": {
     "posts": "Posts",
@@ -693,6 +698,7 @@
       "down": "▼ growing more distinct",
       "flat": "holding steady",
       "waiting": "waiting for samples",
+      "error": "Convergence trend unavailable right now.",
       "empty": "This trend fills in over time as samples are recorded.",
       "legendPersona": "self-descriptions",
       "legendBehavior": "actual posts",
@@ -727,6 +733,7 @@
       "followers": "followers"
     },
     "gridEmpty": "No personas yet.",
+    "gridError": "Accounts unavailable right now.",
     "driftWidgetTitle": "View drift trajectory in Agent Lab",
     "sparklineEmpty": "— not enough snapshots yet —",
     "detail": {

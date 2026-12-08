@@ -621,7 +621,7 @@ def test_sigint_exits_130(tmp_path: Path) -> None:
 
 def test_the_default_account_timeout_is_derived_not_900() -> None:
     text = (SCRIPTS / "opportunistic-round.sh").read_text(encoding="utf-8")
-    assert text.count('ACCOUNT_TIMEOUT="${ACCOUNT_TIMEOUT:-1800}"') == 2
+    assert text.count('ACCOUNT_TIMEOUT="${ACCOUNT_TIMEOUT:-1800}"') == 1
     assert ":-900}" not in text
     # Job control would make each `run_one` subshell a group leader, and the
     # perl `setsid` of its worker would then fail (EPERM).
@@ -1123,3 +1123,193 @@ def test_a_callers_preflight_0_outranks_the_env_file(tmp_path: Path) -> None:
 def test_the_preflight_runs_before_the_stamp_is_written() -> None:
     text = (SCRIPTS / "opportunistic-round.sh").read_text(encoding="utf-8")
     assert text.index("swil-agent preflight") < text.index('echo "$now_epoch" > "$STAMP"')
+
+
+# ── opportunistic-round.sh: caller env > agent/.env > script default ───────
+
+
+def _quick_round(
+    tmp_path: Path, env_file_lines: str, caller: dict[str, str], mode: str = "--force"
+) -> tuple[subprocess.CompletedProcess[str], Path, Path]:
+    """The real script with one account whose stub worker exits at once, a
+    stub `uv` that records its calls, and `agent/.env` extended by
+    `env_file_lines`. The ten caller variables are taken out of the harness
+    env so `caller` alone decides which of them the caller sets."""
+    root, env = _round_tree(tmp_path, ["one"])
+    (root / "scripts" / "cycle-one.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    env_file = root / ".env"
+    env_file.write_text(env_file.read_text(encoding="utf-8") + env_file_lines, encoding="utf-8")
+    calls = tmp_path / "uv.calls"
+    (tmp_path / "bin" / "uv").write_text(
+        f'#!/bin/sh\necho "$*" >> "{calls}"\nexit 0\n', encoding="utf-8"
+    )
+    for key in ("AUTO_COMMIT", "OBSERVE", "ALLOW_BATTERY", "PARALLEL", "ACCOUNT_TIMEOUT"):
+        env.pop(key, None)
+    # Kept out of .env's reach: the harness needs these whatever the file says.
+    env_file.write_text(
+        env_file.read_text(encoding="utf-8") + "ALLOW_BATTERY=1\nACCOUNT_TIMEOUT=60\n",
+        encoding="utf-8",
+    )
+    result = subprocess.run(
+        ["/bin/bash", str(root / "scripts" / "opportunistic-round.sh"), mode],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env | caller,
+    )
+    return result, root, calls
+
+
+def _observed(calls: Path) -> bool:
+    return calls.exists() and "observe" in calls.read_text(encoding="utf-8")
+
+
+def test_the_env_files_round_interval_decides_status_and_the_gate(tmp_path: Path) -> None:
+    """`ROUND_MIN_INTERVAL_HOURS=24` in agent/.env with a 30 h old stamp: the
+    round is due. The interval gate used to run before .env was sourced, so
+    the file's cadence was ignored and the default 48 h applied."""
+    import time
+
+    root, env = _round_tree(tmp_path, ["one"])
+    env_file = root / ".env"
+    env_file.write_text(
+        env_file.read_text(encoding="utf-8") + "ROUND_MIN_INTERVAL_HOURS=24\n", encoding="utf-8"
+    )
+    state = root / ".agent-state"
+    state.mkdir()
+    (state / "last_round_at").write_text(f"{int(time.time()) - 30 * 3600}\n", encoding="utf-8")
+    script = str(root / "scripts" / "opportunistic-round.sh")
+
+    status = subprocess.run(
+        ["/bin/bash", script, "--status"], capture_output=True, text=True, timeout=30, env=env
+    )
+    assert status.returncode == 0, status.stderr
+    assert "elapsed    : 30h of 24h" in status.stdout, status.stdout
+    assert "verdict    : due" in status.stdout, status.stdout
+
+    dry = subprocess.run(
+        ["/bin/bash", script, "--dry-run"], capture_output=True, text=True, timeout=60, env=env
+    )
+    assert dry.returncode == 0, dry.stderr
+    log = _round_log(root)
+    assert "interval gate WOULD SKIP" not in log, log
+    assert "dry-run — every gate passed" in log, log
+
+
+def test_a_callers_round_interval_outranks_the_env_file(tmp_path: Path) -> None:
+    root, env = _round_tree(tmp_path, ["one"])
+    env_file = root / ".env"
+    env_file.write_text(
+        env_file.read_text(encoding="utf-8") + "ROUND_MIN_INTERVAL_HOURS=24\n", encoding="utf-8"
+    )
+    status = subprocess.run(
+        ["/bin/bash", str(root / "scripts" / "opportunistic-round.sh"), "--status"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env=env | {"ROUND_MIN_INTERVAL_HOURS": "72"},
+    )
+    assert status.returncode == 0, status.stderr
+    assert "h of 72h" in status.stdout, status.stdout
+
+
+def test_the_env_files_auto_commit_and_observe_apply_when_the_caller_sets_neither(
+    tmp_path: Path,
+) -> None:
+    """The defaults used to be assigned before the caller snapshot, so the
+    snapshot took them for caller values and put them back over .env."""
+    try:
+        result, root, calls = _quick_round(tmp_path, "AUTO_COMMIT=0\nOBSERVE=0\n", {})
+        assert result.returncode == 0, result.stderr
+        log = _round_log(root)
+        assert "round done — ok=1 failed=0 timeout=0" in log, log
+        assert "auto-commit skipped" not in log, log
+        assert not _observed(calls)
+    finally:
+        _reap(tmp_path, ["one"])
+
+
+def test_a_callers_auto_commit_and_observe_outrank_the_env_file(tmp_path: Path) -> None:
+    try:
+        result, root, calls = _quick_round(
+            tmp_path,
+            "AUTO_COMMIT=0\nOBSERVE=0\n",
+            {"AUTO_COMMIT": "1", "OBSERVE": "1"},
+        )
+        assert result.returncode == 0, result.stderr
+        log = _round_log(root)
+        assert "round done — ok=1 failed=0 timeout=0" in log, log
+        # No committed Era 2 archive in the throwaway tree: AUTO_COMMIT=1 shows
+        # as this skip line.
+        assert "auto-commit skipped" in log, log
+        assert _observed(calls)
+    finally:
+        _reap(tmp_path, ["one"])
+
+
+def test_the_script_defaults_apply_when_neither_caller_nor_env_file_sets_them(
+    tmp_path: Path,
+) -> None:
+    try:
+        result, root, calls = _quick_round(tmp_path, "", {})
+        assert result.returncode == 0, result.stderr
+        log = _round_log(root)
+        assert "round start — 1 accounts, 5-way, timeout 60s/account" in log, log
+        assert "auto-commit skipped" in log, log
+        assert _observed(calls)
+    finally:
+        _reap(tmp_path, ["one"])
+
+
+# ── opportunistic-round.sh: the embedder pre-warm reports what it found ────
+
+
+def _embedder_round(tmp_path: Path, healthy_after_up: bool) -> tuple[Path, list[str]]:
+    """`curl` fails every embedder probe before the guard's `up`; after it, the
+    health probe answers `{"ok":true}` only when `healthy_after_up`. The guard
+    stub always exits 0, as the real `cmd_up` does."""
+    root, env = _round_tree(tmp_path, ["one"])
+    (root / "scripts" / "cycle-one.sh").write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+    after = "printf '{\"ok\":true}'; exit 0" if healthy_after_up else "exit 7"
+    (tmp_path / "bin" / "curl").write_text(
+        "#!/bin/sh\n"
+        'case "$*" in *embedder.down*)\n'
+        f'  [ -f "$STUB_OUT/guard.log" ] && {{ {after}; }}\n'
+        "  exit 7 ;;\n"
+        "esac\n"
+        "printf 200\nexit 0\n",
+        encoding="utf-8",
+    )
+    env |= {"EMBEDDER_URL": "http://embedder.down", "OBSERVE": "0"}
+    try:
+        result = subprocess.run(
+            ["/bin/bash", str(root / "scripts" / "opportunistic-round.sh"), "--force"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env=env,
+        )
+        assert result.returncode == 0, result.stderr
+    finally:
+        _reap(tmp_path, ["one"])
+    guard = (tmp_path / "out" / "guard.log").read_text(encoding="utf-8").split()
+    return root, guard
+
+
+def test_an_embedder_that_stays_down_after_up_logs_the_warning(tmp_path: Path) -> None:
+    """`embedder-guard.sh up` exits 0 whatever happened, so its status cannot
+    say whether the daemon came up; a health probe after it does. The round
+    still releases the reference it took."""
+    root, guard = _embedder_round(tmp_path, healthy_after_up=False)
+    log = _round_log(root)
+    assert "WARN embedder would not start" in log, log
+    assert "embedder started by this round" not in log, log
+    assert guard == ["up", "down"]
+
+
+def test_an_embedder_healthy_after_up_is_reported_started(tmp_path: Path) -> None:
+    root, guard = _embedder_round(tmp_path, healthy_after_up=True)
+    log = _round_log(root)
+    assert "embedder started by this round" in log, log
+    assert "WARN embedder would not start" not in log, log
+    assert guard == ["up", "down"]

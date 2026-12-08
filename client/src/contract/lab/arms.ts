@@ -145,9 +145,27 @@ export const ReliabilityRowSchema = z
   .strict();
 export type ReliabilityRow = z.infer<typeof ReliabilityRowSchema>;
 
+/**
+ * The verdict as first stored after the window froze (`arms_freeze_snapshots`).
+ * `changedSinceFreeze` is true when the live verdicts or arm summaries differ
+ * from the stored ones by more than 1e-9: data under the window moved after
+ * the freeze. Null until the window freezes.
+ */
+export const FreezeSnapshotSchema = z
+  .object({
+    frozenAt: z.string(),
+    createdAt: z.string(),
+    hash: z.string(),
+    changedSinceFreeze: z.boolean(),
+  })
+  .strict();
+export type FreezeSnapshot = z.infer<typeof FreezeSnapshotSchema>;
+
 export const ArmsReportDTOSchema = z
   .object({
     generatedAt: z.string(),
+    /** Optional so a client built before the field existed still type-checks its fixtures. */
+    freeze: FreezeSnapshotSchema.nullable().optional(),
     arms: z.array(
       z.object({ id: armIdSchema, model: z.string(), accounts: z.array(z.string()) }).strict(),
     ),

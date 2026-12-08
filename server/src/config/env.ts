@@ -74,6 +74,12 @@ export const EnvSchema = z.object({
     .optional()
     .transform((v) => v === 'true'),
 
+  // Opt-in daily purge of analytics `events` older than N days. Unset = keep forever.
+  EVENTS_RETENTION_DAYS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().positive().optional(),
+  ),
+
   SENTRY_DSN: z.string().optional(),
   SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
 });

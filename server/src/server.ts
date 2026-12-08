@@ -3,11 +3,13 @@ import { createApp } from './app';
 import { env } from './config/env';
 import { connectDb, disconnectDb } from './db/client';
 import { createSessionMiddleware } from './config/session';
-import { initRealtime } from './realtime/io';
+import { closeIO, initRealtime } from './realtime/io';
 import { closeRedisAdapter } from './realtime/adapter';
 import { initMonitoring, captureException } from './lib/monitoring';
 import { logger } from './lib/logger';
 import { startFeedScoreRefresher } from './lib/feedScorer';
+import { closeServer } from './lib/shutdown';
+import { startEventsRetention } from './modules/events/events.retention';
 
 async function bootstrap(): Promise<void> {
   // Init monitoring BEFORE any other work so boot-time errors are captured.
@@ -26,19 +28,26 @@ async function bootstrap(): Promise<void> {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, 'server listening');
   });
   const stopFeedScores = env.NODE_ENV === 'test' ? () => undefined : startFeedScoreRefresher();
+  const stopEventsRetention =
+    env.NODE_ENV === 'test' || !env.EVENTS_RETENTION_DAYS
+      ? () => undefined
+      : startEventsRetention(env.EVENTS_RETENTION_DAYS);
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, 'shutting down');
     stopFeedScores();
-    httpServer.close(async () => {
-      await closeRedisAdapter();
-      await disconnectDb();
-      process.exit(0);
-    });
+    stopEventsRetention();
     setTimeout(() => {
       logger.error('force exit after 10s');
       process.exit(1);
     }, 10_000).unref();
+    try {
+      await closeServer({ closeRealtime: closeIO, httpServer, closeRedisAdapter, disconnectDb });
+      process.exit(0);
+    } catch (err) {
+      logger.error({ err }, 'shutdown failed');
+      process.exit(1);
+    }
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

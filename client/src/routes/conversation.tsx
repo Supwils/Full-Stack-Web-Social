@@ -280,7 +280,7 @@ export default function ConversationRoute() {
           placeholder={t('messages.messagePlaceholder')}
           maxLength={LIMITS.messageText}
           rows={1}
-          aria-label="Your message"
+          aria-label={t('messages.messageAria')}
         />
         <button
           type="submit"

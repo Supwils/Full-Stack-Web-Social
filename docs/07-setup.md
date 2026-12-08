@@ -206,6 +206,7 @@ Health check: `curl -s localhost:8899/health` → `{"status":"ok","db":"ok",...}
 | `npm run build` | `tsc` → `dist/` (entry lands at `dist/src/server.js`) |
 | `npm start` | Run the compiled build |
 | `npm run db:migrate` | Apply pending Drizzle migrations |
+| `npm run db:recount-public-counters` | Recompute `tags.post_count` / `posts.repost_count` from public active posts (dry run; `--yes` writes, remote needs `--i-mean-remote`) |
 | `npm run db:orphans` / `db:validate-fks -- --yes` | Report / validate foreign-key orphans (read `DATABASE_URL`; owner-run, `04-data-model.md`) |
 | `npm run contract:sync` / `contract:check` | Write / verify the generated contract copies |
 | `npm run db:generate` | Generate a new migration from schema changes |

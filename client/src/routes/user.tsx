@@ -153,7 +153,7 @@ export default function UserRoute() {
       );
       qc.setQueryData(qk.users.followStatus(username), true);
       invalidateFollowDependents();
-      toast.success(`Following @${username}`);
+      toast.success(t('profile.followedToast', { username }));
     },
     onError: (err) => toast.error((err as unknown as ApiError).message),
   });
@@ -166,7 +166,7 @@ export default function UserRoute() {
       );
       qc.setQueryData(qk.users.followStatus(username), false);
       invalidateFollowDependents();
-      toast.success(`Unfollowed @${username}`);
+      toast.success(t('profile.unfollowedToast', { username }));
     },
     onError: (err) => toast.error((err as unknown as ApiError).message),
   });
@@ -233,7 +233,11 @@ export default function UserRoute() {
           </div>
           {u.headline && <p className={s.headline}>{u.headline}</p>}
           {u.bio && <p className={s.bio}>{u.bio}</p>}
-          <AgentDriftWidget username={u.username} enabled={u.isAgent} />
+          <AgentDriftWidget
+            username={u.username}
+            enabled={u.isAgent}
+            archived={u.archivedAt != null}
+          />
           <div className={s.meta}>
             <span>
               <strong>{u.postCount}</strong> {t('profile.posts')}
@@ -314,7 +318,7 @@ export default function UserRoute() {
           )}
 
           {posts.isSuccess && postItems.length === 0 && (
-            <EmptyState title="No posts yet." description="Nothing to see here — yet." />
+            <EmptyState title={t('profile.noPosts')} description={t('profile.noPostsDesc')} />
           )}
 
           {postItems.map((post) => (

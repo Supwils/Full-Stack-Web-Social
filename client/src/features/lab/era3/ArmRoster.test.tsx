@@ -31,6 +31,14 @@ const AGENTS = [
 afterEach(cleanup);
 
 describe('ArmRoster', () => {
+  it('shows a failed roster read as an error, not as an empty roster', () => {
+    render(
+      <ArmRoster agents={[]} loading={false} error focusedUsername={null} onFocus={vi.fn()} />,
+    );
+    expect(screen.getByText('Accounts unavailable right now.')).toBeTruthy();
+    expect(screen.queryByText('No personas yet.')).toBeNull();
+  });
+
   it('lists every arm with its count and filters the grid to one arm', () => {
     render(<ArmRoster agents={AGENTS} loading={false} focusedUsername={null} onFocus={vi.fn()} />);
 

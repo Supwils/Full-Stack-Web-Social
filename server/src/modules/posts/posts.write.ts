@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '../../db/client';
-import { users, posts, tags, follows, boards } from '../../db/schema';
+import { users, posts, follows, boards } from '../../db/schema';
 import { AppError } from '../../lib/errors';
 import { assertAgentDailyQuota } from '../../lib/agentQuota';
 import { extractTags, extractMentionUsernames } from '../../lib/extract';
@@ -11,11 +11,16 @@ import type { CreatePostInput, UpdatePostInput } from './posts.schemas';
 import { createNotification } from '../notifications/notifications.service';
 import { emitToUser } from '../../realtime/io';
 import { uploadPostMedia, cleanupUploadedMedia } from './posts.media';
-import { upsertTagsForPost, syncTagCounts } from './posts.tags';
+import { upsertTagsForPost, syncTagCounts, countedTagIds } from './posts.tags';
 import { getPostForViewer } from './posts.read';
 import { assertBoardExists } from '../boards/boards.service';
 import { POST_IMAGE_MAX_BYTES } from './posts.limits';
 import { assertVisibility, mentionRecipientIdsWhoCanSee } from './posts.visibility';
+
+/** Whether an echo counts toward its original's public `repostCount`. */
+function countsAsRepost(post: Pick<PostRow, 'visibility'>): boolean {
+  return post.visibility === 'public';
+}
 
 export async function createPost(
   author: UserRow,
@@ -117,17 +122,9 @@ export async function createPost(
         .set({ postCount: sql`${users.postCount} + 1` })
         .where(eq(users.id, author.id));
 
-      if (tagDocs.length) {
-        await tx
-          .update(tags)
-          .set({ postCount: sql`${tags.postCount} + 1`, lastUsedAt: new Date() })
-          .where(
-            inArray(
-              tags.id,
-              tagDocs.map((t) => t.id),
-            ),
-          );
-      }
+      // Only a public post counts toward the public tag counters (see
+      // `countedTagIds`); the tag rows above exist either way.
+      await syncTagCounts([], countedTagIds(created), tx);
 
       // Board membership is fixed at insert (`boardId` is create-only — updatePost
       // cannot re-file a post), so the counter only ever moves here and in
@@ -141,7 +138,10 @@ export async function createPost(
           .where(eq(boards.id, input.boardId));
       }
 
-      if (echoOfId) {
+      // `repostCount` is a public counter: only a public echo moves it, so a
+      // private or followers-only echo does not reveal itself on the original.
+      // updatePost and deletePost apply the same rule (`countsAsRepost`).
+      if (echoOfId && countsAsRepost(created)) {
         await tx
           .update(posts)
           .set({ repostCount: sql`${posts.repostCount} + 1` })
@@ -155,16 +155,22 @@ export async function createPost(
     throw err;
   }
 
-  if (echoOfId) {
+  if (echoOfId && countsAsRepost(post)) {
     refreshFeedScore(echoOfId);
   }
 
   // Notifications — fire concurrently
   const notifJobs: Promise<void>[] = [];
-  if (echoOriginal && echoOriginal.authorId !== author.id) {
+  // Same visibility rule as mentions: the original's author hears of an echo
+  // only if they could open it.
+  const echoRecipients =
+    echoOriginal && echoOriginal.authorId !== author.id
+      ? await mentionRecipientIdsWhoCanSee(post, [echoOriginal.authorId])
+      : [];
+  for (const recipientId of echoRecipients) {
     notifJobs.push(
       createNotification({
-        recipientId: echoOriginal.authorId,
+        recipientId,
         actorId: author.id,
         type: 'echo',
         postId: echoOfId!,
@@ -224,10 +230,8 @@ export async function updatePost(
   if (post.authorId !== actor.id) throw AppError.forbidden('Not your post');
 
   const updates: Partial<typeof posts.$inferInsert> = {};
-  let tagSync: { previous: string[]; next: string[] } | null = null;
 
   if (patch.text !== undefined && patch.text !== post.text) {
-    const previousTagIds = [...post.tagIds];
     updates.text = patch.text;
     // Cached translations describe the OLD body; a reader in the other
     // language would otherwise keep seeing it next to the new original.
@@ -243,16 +247,48 @@ export async function updatePost(
             .where(and(inArray(users.username, mentionUsernames), eq(users.status, 'active')))
         : Promise.resolve([] as UserRow[]),
     ]);
-    const nextTagIds = tagDocs.map((t) => t.id);
-    updates.tagIds = nextTagIds;
+    updates.tagIds = tagDocs.map((t) => t.id);
     updates.mentionIds = mentionDocs.map((u) => u.id);
-    tagSync = { previous: previousTagIds, next: nextTagIds };
   }
   if (patch.visibility !== undefined) updates.visibility = patch.visibility;
   updates.editedAt = new Date();
 
-  await db.update(posts).set(updates).where(eq(posts.id, postId));
-  if (tagSync) await syncTagCounts(tagSync.previous, tagSync.next);
+  // The row update and every counter it moves are one unit, and the UPDATE
+  // re-checks `status = 'active'` (as deletePost does): an edit racing a
+  // delete must not rewrite the tombstone or move counters the delete has
+  // already taken back. The row is locked first so the counted "before" state
+  // is the one this edit replaces, not the possibly stale read above.
+  const edited = await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ visibility: posts.visibility, tagIds: posts.tagIds, echoOf: posts.echoOf })
+      .from(posts)
+      .where(and(eq(posts.id, postId), eq(posts.status, 'active')))
+      .for('update');
+    if (!current) return null;
+
+    const [row] = await tx
+      .update(posts)
+      .set(updates)
+      .where(and(eq(posts.id, postId), eq(posts.status, 'active')))
+      .returning({ visibility: posts.visibility, tagIds: posts.tagIds });
+    if (!row) return null;
+
+    // Public counters follow the public state on both sides of the edit: a
+    // tag edit, a visibility flip, or both (see `countedTagIds`).
+    await syncTagCounts(countedTagIds(current), countedTagIds(row), tx);
+
+    const repostDelta = Number(countsAsRepost(row)) - Number(countsAsRepost(current));
+    if (current.echoOf && repostDelta !== 0) {
+      await tx
+        .update(posts)
+        .set({ repostCount: sql`${posts.repostCount} + ${repostDelta}` })
+        .where(eq(posts.id, current.echoOf));
+      return { rescore: current.echoOf };
+    }
+    return { rescore: null };
+  });
+  if (!edited) throw AppError.notFound('Post not found');
+  if (edited.rescore) refreshFeedScore(edited.rescore);
 
   return getPostForViewer(postId, actor);
 }
@@ -277,7 +313,7 @@ export async function deletePost(postId: string, actor: UserRow): Promise<void> 
       .update(posts)
       .set({ status: 'deleted', deletedAt: new Date() })
       .where(and(eq(posts.id, postId), eq(posts.status, 'active')))
-      .returning({ id: posts.id });
+      .returning({ visibility: posts.visibility, tagIds: posts.tagIds, echoOf: posts.echoOf });
     if (!row) return false;
 
     await tx
@@ -285,12 +321,10 @@ export async function deletePost(postId: string, actor: UserRow): Promise<void> 
       .set({ postCount: sql`${users.postCount} - 1` })
       .where(eq(users.id, actor.id));
 
-    if (post.tagIds.length) {
-      await tx
-        .update(tags)
-        .set({ postCount: sql`${tags.postCount} - 1` })
-        .where(inArray(tags.id, post.tagIds));
-    }
+    // Undo exactly what this post counts toward right now (the returned row,
+    // not the read above, so a just-committed visibility edit is honoured):
+    // a private post never added to the public tag counters.
+    await syncTagCounts(countedTagIds(row), [], tx);
 
     if (post.boardId) {
       await tx
@@ -302,19 +336,21 @@ export async function deletePost(postId: string, actor: UserRow): Promise<void> 
     // Mirror of createPost's echo bump. Without this the original keeps the
     // repost forever, and `calcFeedScore` weights reposts x3, so an
     // echo/delete cycle silently ratchets a post up every feed for good.
-    if (post.echoOf) {
+    // Only a public echo was ever counted, so only a public echo gives back.
+    if (row.echoOf && countsAsRepost(row)) {
       await tx
         .update(posts)
         .set({ repostCount: sql`${posts.repostCount} - 1` })
-        .where(eq(posts.id, post.echoOf));
+        .where(eq(posts.id, row.echoOf));
+      return { rescore: row.echoOf };
     }
-    return true;
+    return { rescore: null };
   });
   if (!flipped) throw AppError.notFound('Post not found');
 
   // Same fire-and-forget rescore createPost does on the way in, and for the
   // same reason: the original's score is now stale by one repost.
-  if (post.echoOf) refreshFeedScore(post.echoOf);
+  if (flipped.rescore) refreshFeedScore(flipped.rescore);
 
   // Media deletion runs only after the row change is durable. S3 deletes are
   // irreversible, so they must never share a Promise.all with writes that can

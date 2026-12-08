@@ -11,8 +11,10 @@
  * - `client/src/contract/**` — every non-test `.ts` of the contract, same
  *   subpaths, the header line followed by the source byte for byte (the source
  *   is already Prettier-formatted; the client resolves extensionless imports).
- * - `mcp/src/contract/{common,limits}.ts` — the only files mcp needs,
- *   with relative specifiers given a `.js` suffix for Node16 ESM.
+ * - `mcp/src/contract/{common,limits,users,posts,messaging}.ts` — the files
+ *   mcp needs (its input limits, and the response shapes its tests parse every
+ *   stubbed body with), with relative specifiers given a `.js` suffix for
+ *   Node16 ESM.
  * - `agent/tests/contract/<name>.schema.json` — a JSON Schema (draft 7) per
  *   agent ingest body, for the agent's pytest. JSON has no comments, so the
  *   header rides in `$comment`, and `description` says where the schema is
@@ -41,8 +43,19 @@ import {
 export const HEADER_TEXT = 'GENERATED from server/src/contract by contract:sync — do not edit.';
 export const HEADER = `// ${HEADER_TEXT}\n`;
 
-/** The only contract file mcp receives (spec §7.14). */
-export const MCP_FILES = ['common.ts', 'limits.ts'] as const;
+/**
+ * The contract files mcp receives (spec §7.14): `common`/`limits` for its input
+ * limits; `users`, `posts` and `messaging` so its tests parse every stubbed
+ * response body with the server's own shapes, and a server-side rename fails
+ * them instead of passing against hand-written fixtures.
+ */
+export const MCP_FILES = [
+  'common.ts',
+  'limits.ts',
+  'users.ts',
+  'posts.ts',
+  'messaging.ts',
+] as const;
 
 export interface IngestBody {
   /** Export name in `contract/ingest.ts`; also the JSON file's base name. */

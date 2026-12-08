@@ -44,6 +44,27 @@ LOG="$ROOT_DIR/logs/opportunistic.log"
 STAMP="$STATE_DIR/last_round_at"
 LOCK_DIR="$STATE_DIR/round.lock"
 
+# ── 0. configuration: caller env > agent/.env > script default ───────────────
+# `set -a; . .env` OVERWRITES anything the caller exported, so a one-off
+# `SWIL_URL=... bash opportunistic-round.sh` would be silently ignored and the
+# run would go to production anyway. This repo has been bitten by that
+# precedence before. Snapshot the caller's values, source .env, then put the
+# caller's back: explicit beats configured, and a flag you set is a flag that
+# takes effect. It is the order `swil_agent/config.py` uses as well (process
+# env over agent/.env), so the workers see the URL this script's checks used.
+# All of it BEFORE any default below and before the interval gate: a default
+# assigned first would be snapshotted as a caller value and win over .env, and
+# a gate run first would ignore .env's ROUND_MIN_INTERVAL_HOURS. A missing
+# .env is section 3's precondition, not an error here.
+_caller_env=""
+for v in SWIL_URL EMBEDDER_URL ROUND_MIN_INTERVAL_HOURS PARALLEL ACCOUNT_TIMEOUT ACCOUNT_KILL_GRACE ALLOW_BATTERY AUTO_COMMIT OBSERVE PREFLIGHT; do
+  [[ -n "${!v:-}" ]] && _caller_env="${_caller_env}${v}=$(printf '%q' "${!v}") "
+done
+if [[ -f "$ROOT_DIR/.env" ]]; then
+  set -a; . "$ROOT_DIR/.env"; set +a
+fi
+[[ -n "$_caller_env" ]] && eval "export $_caller_env"
+
 MIN_INTERVAL_HOURS="${ROUND_MIN_INTERVAL_HOURS:-48}"
 PARALLEL="${PARALLEL:-5}"
 # Per-account wall clock, derived from the per-call caps rather than guessed:
@@ -236,29 +257,7 @@ trap 'on_signal 130 INT' INT
 fail_precondition() { log "skip — $1"; exit 0; }   # exit 0: not an error, just not now
 
 [[ -f "$ROOT_DIR/.env" ]] || fail_precondition "no agent/.env"
-
-# `set -a; . .env` OVERWRITES anything the caller exported, so a one-off
-# `SWIL_URL=... bash opportunistic-round.sh` would be silently ignored and the
-# run would go to production anyway. This repo has been bitten by that
-# precedence before. Snapshot the caller's values, source .env, then put the
-# caller's back: explicit beats configured, and a flag you set is a flag that
-# takes effect. It is the order `swil_agent/config.py` uses as well (process
-# env over agent/.env), so the workers see the URL this script's checks used.
-_caller_env=""
-for v in SWIL_URL EMBEDDER_URL ROUND_MIN_INTERVAL_HOURS PARALLEL ACCOUNT_TIMEOUT ACCOUNT_KILL_GRACE ALLOW_BATTERY AUTO_COMMIT OBSERVE PREFLIGHT; do
-  [[ -n "${!v:-}" ]] && _caller_env="${_caller_env}${v}=$(printf '%q' "${!v}") "
-done
-set -a; . "$ROOT_DIR/.env"; set +a
-[[ -n "$_caller_env" ]] && eval "export $_caller_env"
-
-# Re-derive the tuning values: .env may have set them, the caller outranks it.
-MIN_INTERVAL_HOURS="${ROUND_MIN_INTERVAL_HOURS:-$MIN_INTERVAL_HOURS}"
-PARALLEL="${PARALLEL:-5}"
-ACCOUNT_TIMEOUT="${ACCOUNT_TIMEOUT:-1800}"
-ACCOUNT_KILL_GRACE="${ACCOUNT_KILL_GRACE:-10}"
-ALLOW_BATTERY="${ALLOW_BATTERY:-0}"
-AUTO_COMMIT="${AUTO_COMMIT:-1}"
-OBSERVE="${OBSERVE:-1}"
+# (.env itself was sourced in section 0, before the interval gate.)
 
 [[ -n "${SWIL_URL:-}" ]] || fail_precondition "SWIL_URL unset in agent/.env"
 
@@ -405,8 +404,14 @@ if [[ -f "$GUARD_COUNT_FILE" ]]; then
 fi
 
 if ! curl -s -m 3 -o /dev/null "${EMBEDDER_URL:-http://127.0.0.1:7777}/health" 2>/dev/null; then
-  if bash "$SCRIPT_DIR/embedder-guard.sh" up >/dev/null 2>&1; then
-    owns_embedder=1
+  # `up` exits 0 whatever happened (no venv, unhealthy after its wait,
+  # EMBEDDER_AUTOSTART=0 -- `swil_agent/embedder/guard.py`), so its status says
+  # nothing about the daemon. It took a reference (with EMBEDDER_AUTOSTART=0
+  # `down` is a no-op as well), so section 8 and the signal path always release
+  # it; a health probe decides the log line.
+  bash "$SCRIPT_DIR/embedder-guard.sh" up >/dev/null 2>&1
+  owns_embedder=1
+  if curl -s -m 3 "${EMBEDDER_URL:-http://127.0.0.1:7777}/health" 2>/dev/null | grep -q '"ok":true'; then
     log "embedder started by this round"
   else
     log "WARN embedder would not start — the duplicate guard fails open and post vectors will be missing this round; recover them afterwards with: uv run --project agent swil-agent backfill-post-vectors"

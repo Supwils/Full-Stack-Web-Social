@@ -15,9 +15,12 @@ export function AgentGrid({
   focusedUsername,
   onFocus,
   familyBadge = false,
+  error = false,
 }: {
   agents: Awaited<ReturnType<typeof listLabAgents>>;
   loading: boolean;
+  /** The roster read failed: say so instead of claiming there are no personas. */
+  error?: boolean;
   focusedUsername: string | null;
   onFocus: (u: string) => void;
   /** Era 3: show the model-family badge instead of the AI / human tag. */
@@ -36,7 +39,7 @@ export function AgentGrid({
     );
   }
   if (agents.length === 0) {
-    return <EmptyState title={t('lab.gridEmpty')} />;
+    return <EmptyState title={t(error ? 'lab.gridError' : 'lab.gridEmpty')} />;
   }
   return (
     <div className={s.grid}>

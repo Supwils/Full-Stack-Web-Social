@@ -16,16 +16,25 @@ vi.mock('@/features/lab/metrics/ArmsMetrics', () => ({
   ArmsMetrics: () => <div>arms-metrics</div>,
 }));
 vi.mock('@/features/lab/era3/ArmRoster', () => ({
-  ArmRoster: ({ onFocus }: { onFocus: (u: string) => void }) => (
+  ArmRoster: ({ onFocus, error }: { onFocus: (u: string) => void; error?: boolean }) => (
     <button type="button" onClick={() => onFocus('awen')}>
-      roster
+      {error ? 'roster-error' : 'roster'}
     </button>
   ),
 }));
 vi.mock('@/features/lab/era3/Era3AgentDetail', () => ({
-  Era3AgentDetail: ({ username, onClose }: { username: string; onClose: () => void }) => (
+  Era3AgentDetail: ({
+    username,
+    onClose,
+    range,
+  }: {
+    username: string;
+    onClose: () => void;
+    range?: string;
+  }) => (
     <div>
       detail @{username}
+      <span>collapse range {range ?? 'default'}</span>
       <button type="button" onClick={onClose}>
         close-detail
       </button>
@@ -130,6 +139,13 @@ describe('LabV2Page', () => {
     );
   });
 
+  it('passes a failed account read to the roster as an error', async () => {
+    wire();
+    vi.mocked(api.listLabAgents).mockRejectedValue(new Error('boom'));
+    renderPage();
+    expect(await screen.findByText('roster-error')).toBeTruthy();
+  });
+
   it('an empty round list says so and fetches no digest', async () => {
     wire({ rounds: { rounds: [] } });
     renderPage();
@@ -169,6 +185,9 @@ describe('LabV2Page', () => {
     wire();
     renderPage('/lab?agent=xiaoman');
     expect(await screen.findByText('detail @xiaoman')).toBeTruthy();
+    // The collapse watch spans the whole of Era 3 (launched 2026-10-17, frozen 2026-11-21),
+    // not a 30-day window that slides off the data after the freeze.
+    expect(screen.getByText('collapse range 90d')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'close-detail' }));
     await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''));
   });

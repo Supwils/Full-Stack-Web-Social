@@ -17,8 +17,9 @@ describe('MetricPanel', () => {
 
     expect(screen.getByText('(a) Fidelity decay')).toBeTruthy();
     const openai = row('OpenAI');
-    expect(within(openai).getByText('-0.012')).toBeTruthy();
-    expect(within(openai).getByText('0.004')).toBeTruthy();
+    // Slopes keep 4 significant digits: -0.0121 is not flattened to -0.012.
+    expect(within(openai).getByText('-0.01210')).toBeTruthy();
+    expect(within(openai).getByText('0.004300')).toBeTruthy();
     expect(within(openai).getByText('yes')).toBeTruthy();
     const haiku = row('Claude Haiku');
     expect(within(haiku).getAllByText('—')).toHaveLength(2);
@@ -26,8 +27,8 @@ describe('MetricPanel', () => {
     expect(within(haiku).getByText('no')).toBeTruthy();
 
     expect(screen.getByText('Collecting — 7/12 rounds; values are provisional')).toBeTruthy();
-    expect(screen.getByText('between 0.019 · within 0.026')).toBeTruthy();
-    expect(screen.getByText(/Level: OpenAI 0\.701 · Grok 0\.711/)).toBeTruthy();
+    expect(screen.getByText('between 0.01870 · within 0.02620')).toBeTruthy();
+    expect(screen.getByText(/Level: OpenAI 0\.7010 · Grok 0\.7110/)).toBeTruthy();
     expect(screen.getByText(/Slope over all drafts: OpenAI — · Grok —/)).toBeTruthy();
   });
 
@@ -37,7 +38,7 @@ describe('MetricPanel', () => {
     expect(screen.getByText('(b) Self-repetition')).toBeTruthy();
     expect(within(row('OpenAI')).getByText('12.5%')).toBeTruthy();
     expect(within(row('Grok')).getByText('17.5%')).toBeTruthy();
-    expect(screen.getByText(/Mean max similarity: OpenAI 0\.734/)).toBeTruthy();
+    expect(screen.getByText(/Mean max similarity: OpenAI 0\.7340/)).toBeTruthy();
   });
 
   it('shows the frozen verdict and the conservativeness hint', () => {

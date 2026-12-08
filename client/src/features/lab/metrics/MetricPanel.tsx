@@ -19,7 +19,7 @@ import {
 import type { ArmId, ArmsReportDTO, MetricBlock } from '@/features/lab/types';
 import labStyles from '@/features/lab/lab.module.css';
 import { ARM_COLOR, ARM_IDS, ARM_LABEL } from './armColors';
-import { buildChartRows, describeVerdict, fmtNum, metricFormat } from './format';
+import { buildChartRows, describeVerdict, fmtSig, metricFormat } from './format';
 import { ArmName } from './ArmName';
 import { VerdictText } from './VerdictText';
 import s from './metrics.module.css';
@@ -194,9 +194,9 @@ export function MetricPanel({ block, report }: { block: MetricBlock; report: Arm
   );
 }
 
-/** "Level: OpenAI 0.701 · Grok 0.711 · …" — companions are similarities or slopes. */
+/** "Level: OpenAI 0.7010 · Grok 0.7110 · …" — companions are similarities or slopes. */
 function companionLine(label: string, arms: { arm: ArmId; value: number | null }[]): string {
   const byArm = new Map(arms.map((a) => [a.arm, a.value]));
-  const parts = ARM_IDS.map((arm) => `${ARM_LABEL[arm]} ${fmtNum(byArm.get(arm) ?? null)}`);
+  const parts = ARM_IDS.map((arm) => `${ARM_LABEL[arm]} ${fmtSig(byArm.get(arm) ?? null)}`);
   return `${label}: ${parts.join(' · ')}`;
 }

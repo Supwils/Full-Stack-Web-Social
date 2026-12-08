@@ -529,7 +529,7 @@ def finalize_step(
         return ActOutcome.PLANNER_EMPTY
     if landed == 0:
         logger.warning(
-            "FAIL %s — all %d planned actions failed; dream will be skipped",
+            "FAIL %s — all %d planned actions failed; the dream still runs (spec §7.1)",
             agent_name,
             attempted,
         )

@@ -104,7 +104,7 @@ below). If that trade ever stops being acceptable, the fix is to collapse the
 
 ## Login flow
 
-`POST /api/v1/auth/login` — `loginLimiter` (5 per 5 min per IP+identifier).
+`POST /api/v1/auth/login` — `loginLimiter` (5 per 5 min per IP + identifier, lowercased and trimmed as the account lookup is).
 
 ```
 Zod validate → SELECT user WHERE username = id OR email = id →

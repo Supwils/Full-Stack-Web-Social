@@ -1,14 +1,22 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../../../app';
 import { db } from '../../../db/client';
-import { agentEvents, follows, posts, postVectors, users } from '../../../db/schema';
+import {
+  agentEvents,
+  armsFreezeSnapshots,
+  follows,
+  posts,
+  postVectors,
+  users,
+} from '../../../db/schema';
 import { resetDb } from '../../../test/db-reset';
 import { axis } from '../lab/lab.testSeeds';
 import { ARMS, armOf, type ArmId } from '../lab/roster';
 import {
   ArmsReportDTOSchema,
   ContagionSchema,
+  FreezeSnapshotSchema,
   HomophilySchema,
   MetricBlockSchema,
   ReliabilityRowSchema,
@@ -19,7 +27,8 @@ import {
   type MetricBlock,
 } from '../../../contract/lab/arms';
 import { envelopeData, expectContract } from '../../../test/contract';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { logger } from '../../../lib/logger';
 import { getAccountRounds } from './accountRounds';
 import { clearArmsReportCache, getArmsReport } from './report';
 
@@ -420,6 +429,99 @@ describe('GET /agents/arms — the confirmatory window', () => {
     expect((await getArmsReport()).rounds).toEqual(first.rounds);
     clearArmsReportCache();
     expect((await getArmsReport()).rounds).toHaveLength(1);
+  });
+});
+
+describe('GET /agents/arms — the freeze snapshot', () => {
+  const snapshotRows = () => db.select().from(armsFreezeSnapshots);
+
+  it('no snapshot while the window is still collecting', async () => {
+    await seedRoster();
+    await seedSweeps(11, decayingOpenai);
+    const r = await getArmsReport();
+    expect(r.freeze).toBeNull();
+    expect(await snapshotRows()).toHaveLength(0);
+  });
+
+  it('the first frozen report stores one snapshot; later reports reuse it', async () => {
+    await seedRoster();
+    await seedSweeps(12, decayingOpenai);
+
+    // Over the wire: the frozen report with its snapshot is the strict contract shape.
+    const res = await request(createApp()).get('/api/v1/agents/arms');
+    expect(res.status).toBe(200);
+    const wire = expectContract(ArmsReportDTOSchema, envelopeData(res.body));
+    expectContract(FreezeSnapshotSchema, wire.freeze);
+
+    const first = await getArmsReport();
+    const rows = await snapshotRows();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].frozenAt).toBe(sweep(12));
+    expect(rows[0].payloadHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(first.freeze).toEqual({
+      frozenAt: sweep(12),
+      createdAt: rows[0].createdAt.toISOString(),
+      hash: rows[0].payloadHash,
+      changedSinceFreeze: false,
+    });
+    const payload = rows[0].payload as {
+      metrics: Record<string, { verdict: { status: string; between: number | null } }>;
+      inputs: Record<string, number>;
+    };
+    expect(payload.metrics.fidelity.verdict).toEqual({
+      status: 'differs',
+      between: first.metrics.fidelity.verdict.between,
+      within: first.metrics.fidelity.verdict.within,
+    });
+    expect(payload.inputs).toEqual({ windowRounds: 12, cards: 240, posts: 240, candidates: 240 });
+
+    // A 13th round lies outside the window: no second row, nothing changed.
+    await seedRound(sweep(13), { cardSim: (u) => (armOf(u) === 'openai' ? 1 : 0) });
+    clearArmsReportCache();
+    const second = await getArmsReport();
+    expect(await snapshotRows()).toHaveLength(1);
+    expect(second.freeze).toEqual(first.freeze);
+  });
+
+  it('a window input changed after the freeze flips changedSinceFreeze, snapshot untouched', async () => {
+    await seedRoster();
+    await seedSweeps(12, decayingOpenai);
+    const first = await getArmsReport();
+    expect(first.freeze?.changedSinceFreeze).toBe(false);
+
+    // A late write under a window round (what backfill-post-vectors can do).
+    await db
+      .update(postVectors)
+      .set({ cardSim: 0.1 })
+      .where(and(eq(postVectors.roundId, sweep(1)), eq(postVectors.userId, ids.get('agen')!)));
+    clearArmsReportCache();
+    const after = await getArmsReport();
+    expect(after.metrics.fidelity.verdict.between).not.toBe(first.metrics.fidelity.verdict.between);
+    expect(after.freeze).toEqual({ ...first.freeze, changedSinceFreeze: true });
+    expect(await snapshotRows()).toHaveLength(1);
+  });
+});
+
+describe('GET /agents/arms — the freeze snapshot is best-effort', () => {
+  it('a missing snapshot table (Neon not migrated) → 200 with freeze null and a warning', async () => {
+    await seedRoster();
+    await seedSweeps(12, decayingOpenai);
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    await db.execute(sql`ALTER TABLE arms_freeze_snapshots RENAME TO arms_freeze_snapshots_off`);
+    try {
+      const res = await request(createApp()).get('/api/v1/agents/arms');
+      expect(res.status).toBe(200);
+      const wire = expectContract(ArmsReportDTOSchema, envelopeData(res.body));
+      expect(wire.freeze).toBeNull();
+      expect(wire.metrics.fidelity.verdict.status).toBe('differs');
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ err: expect.anything(), frozenAt: sweep(12) }),
+        expect.stringContaining('freeze snapshot'),
+      );
+    } finally {
+      await db.execute(sql`ALTER TABLE arms_freeze_snapshots_off RENAME TO arms_freeze_snapshots`);
+      warn.mockRestore();
+    }
   });
 });
 

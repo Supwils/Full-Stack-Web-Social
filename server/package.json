@@ -25,6 +25,7 @@
     "db:studio": "drizzle-kit studio",
     "db:orphans": "tsx scripts/db-orphans.ts",
     "db:validate-fks": "tsx scripts/db-validate-fks.ts",
+    "db:recount-public-counters": "tsx scripts/recount-public-counters.ts",
     "seed": "tsx scripts/seed.ts",
     "seed:reset": "tsx scripts/seed.ts -- --reset",
     "e2e:db": "tsx scripts/ensure-e2e-db.ts",

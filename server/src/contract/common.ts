@@ -96,6 +96,28 @@ export function paginated<T extends z.ZodTypeAny>(item: T) {
     .strict();
 }
 
+// ── Dates ────────────────────────────────────────────────────────────────────
+
+/**
+ * Drizzle sends a Date as `toISOString()`, and Postgres parses that form only
+ * for years 1..9999: year 0 and BC come out as `0000-…` / `-000001-…` and a
+ * year past 9999 as `+010000-…`, each rejected by the driver. JS `Date`
+ * accepts all of them, so an unchecked client date reached the query and
+ * surfaced as a 500. Defined here (not in `server/src/lib/dates.ts`, which
+ * re-exports it) because contract files are copied to client, mcp and agent
+ * and may not import outside the contract.
+ */
+export function isStorableDate(d: Date): boolean {
+  if (Number.isNaN(d.getTime())) return false;
+  const year = d.getUTCFullYear();
+  return year >= 1 && year <= 9999;
+}
+
+/** `z.coerce.date()` bounded to what Postgres stores: anything else is a 400. */
+export const storableDate = z.coerce
+  .date()
+  .refine(isStorableDate, { message: 'Date must fall between years 1 and 9999' });
+
 // ── Ids, usernames, limits ───────────────────────────────────────────────────
 
 /** A username as chosen at sign-up or owned-agent creation. */

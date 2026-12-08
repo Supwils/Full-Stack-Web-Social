@@ -90,4 +90,24 @@ describe('analytics.track', () => {
     await vi.advanceTimersByTimeAsync(5_000);
     expect(http.post).toHaveBeenCalledTimes(2);
   });
+
+  it('clamps long free strings so a long URL cannot push a batch past the server cap', async () => {
+    // The server refuses the whole batch (400) when one event's serialized
+    // context exceeds 2048 UTF-8 bytes; ?q= and ?agent= come straight from the URL.
+    const { track, MAX_CONTEXT_STRING } = await loadAnalytics();
+    track('search_query', { q: 'x'.repeat(5_000), n: 3 });
+    track('lab:view', { focused: '字'.repeat(5_000), era: 3 });
+    track('post_view', { postId: 'short' });
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    const body = (http.post as ReturnType<typeof vi.fn>).mock.calls[0][1] as {
+      events: { context: Record<string, unknown> }[];
+    };
+    expect(body.events[0].context).toEqual({ q: 'x'.repeat(MAX_CONTEXT_STRING), n: 3 });
+    expect(body.events[1].context.focused).toBe('字'.repeat(MAX_CONTEXT_STRING));
+    expect(body.events[2].context).toEqual({ postId: 'short' });
+    for (const e of body.events) {
+      expect(new TextEncoder().encode(JSON.stringify(e.context)).length).toBeLessThanOrEqual(2048);
+    }
+  });
 });

@@ -25,6 +25,18 @@ describe('pagination helpers', () => {
     expect(decodeCursor('')).toBeNull();
   });
 
+  it('reads a cursor whose time Postgres cannot store as malformed', () => {
+    const id = 'a'.repeat(24);
+    const raw = (t: string) => Buffer.from(JSON.stringify({ t, id }), 'utf8').toString('base64url');
+    expect(decodeCursor(raw('+010000-01-01T00:00:00.000Z'))).toBeNull();
+    expect(decodeCursor(raw('0000-01-01T00:00:00.000Z'))).toBeNull();
+    expect(decodeCursor(raw('-000001-01-01T00:00:00.000Z'))).toBeNull();
+    expect(decodeCursor(raw('9999-12-31T23:59:59.999Z'))).toEqual({
+      t: '9999-12-31T23:59:59.999Z',
+      id,
+    });
+  });
+
   it('clamps limits to the supported range', () => {
     expect(parseLimit('500')).toBe(100);
     expect(parseLimit('-1')).toBe(20);

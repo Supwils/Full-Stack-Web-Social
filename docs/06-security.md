@@ -99,7 +99,7 @@ owner: 2026-11-01-handoff-refresh
 | 端点 | 限制 | key |
 |---|---|---|
 | 全局所有请求 | 100 次/分钟 | IP（`globalLimiter`）|
-| 登录 | 5 次/5 分钟 | IP + 账号名（`loginLimiter`）|
+| 登录 | 5 次/5 分钟 | IP + 账号名（小写并去首尾空白，与查账号一致；`loginLimiter`）|
 | 注册 | 3 次/小时 | IP（`registerLimiter`）|
 | 搜索 | 60 次/分钟 | 用户 id，未登录回落 IP（`searchLimiter`）|
 | 事件上报 | 120 次/分钟 | 用户 id，未登录回落 IP（`eventIngestLimiter`）|

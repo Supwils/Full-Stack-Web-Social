@@ -177,6 +177,53 @@ describe('events ingest route', () => {
     expect(rows).toHaveLength(0);
   });
 
+  // Anonymous callers could write ~100 KB of context per request into the DB.
+  it('rejects an event whose context serializes past 2048 bytes, and stores nothing', async () => {
+    const { error } = await runRoute(eventsRouter, '/', 'post', {
+      body: {
+        events: [
+          { type: 'post_view', sessionId: 's-big', context: { postId: 'p1' } },
+          { type: 'post_view', sessionId: 's-big', context: { blob: 'x'.repeat(2100) } },
+        ],
+      },
+    });
+    expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+    expect(await db.select().from(eventsTable)).toHaveLength(0);
+  });
+
+  it('counts bytes, not characters, against the context cap', async () => {
+    // 700 CJK chars = 2100 UTF-8 bytes, under 2048 characters.
+    const { error } = await runRoute(eventsRouter, '/', 'post', {
+      body: {
+        events: [{ type: 'search_query', sessionId: 's-cjk', context: { q: '搜'.repeat(700) } }],
+      },
+    });
+    expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+  });
+
+  it('accepts what the client actually sends (a web_vital event)', async () => {
+    const { res, error } = await runRoute(eventsRouter, '/', 'post', {
+      body: {
+        events: [
+          {
+            type: 'web_vital',
+            sessionId: 'm3k2-abcd1234',
+            context: {
+              name: 'LCP',
+              value: 1834,
+              rating: 'good',
+              metricId: 'v4-1764660000000-1234567890123',
+              path: `/u/${'a'.repeat(40)}/posts`,
+            },
+          },
+          { type: 'search_query', sessionId: 'm3k2-abcd1234', context: { q: 'q'.repeat(100) } },
+        ],
+      },
+    });
+    expect(error).toBeUndefined();
+    expect(res.payload).toMatchObject({ data: { received: 2 } });
+  });
+
   it('still returns success when the insert throws — analytics never breaks the request', async () => {
     const spy = vi.spyOn(db, 'insert').mockReturnValue({
       values: () => Promise.reject(new Error('pg down')),

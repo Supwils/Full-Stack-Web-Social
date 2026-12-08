@@ -17,10 +17,20 @@ import { logger } from '../../lib/logger';
  * loss must never break a session.
  */
 
+/** Per-event ceiling on the stored context, in UTF-8 bytes of its JSON. The
+ *  client's largest payload (a web_vital) is ~200 bytes; without a cap an
+ *  anonymous caller could write ~100 KB a request. */
+export const EVENT_CONTEXT_MAX_BYTES = 2048;
+
 const eventSchema = z.object({
   type: z.string().trim().min(1).max(50),
   sessionId: z.string().trim().min(1).max(100),
-  context: z.record(z.unknown()).optional(),
+  context: z
+    .record(z.unknown())
+    .refine((c) => Buffer.byteLength(JSON.stringify(c), 'utf8') <= EVENT_CONTEXT_MAX_BYTES, {
+      message: `context must serialize to at most ${EVENT_CONTEXT_MAX_BYTES} bytes`,
+    })
+    .optional(),
 });
 
 const batchSchema = z.object({

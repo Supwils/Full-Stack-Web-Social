@@ -60,10 +60,13 @@ tagsRouter.get(
   asyncHandler(async (req: Request, res: Response) => {
     const limit = typeof req.query.limit === 'number' ? req.query.limit : 10;
     const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    // `postCount > 0` as in /search: a row a private post created, or one
+    // whose last public post is gone, still has a recent `lastUsedAt` (the
+    // column defaults to the insert time) and must not surface here.
     const rows = await db
       .select()
       .from(tags)
-      .where(and(gte(tags.lastUsedAt, since), eq(tags.isAlias, false)))
+      .where(and(gte(tags.lastUsedAt, since), eq(tags.isAlias, false), gt(tags.postCount, 0)))
       .orderBy(desc(tags.postCount))
       .limit(limit);
     const lang = tagLang(req);

@@ -1,10 +1,186 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { z } from 'zod';
 import { buildServer, VERSION } from './index.js';
 import type { SwilConfig } from './api.js';
+import { ErrorBodySchema, paginated, type ErrorCode } from './contract/common.js';
+import {
+  MeDTOSchema,
+  UserDTOSchema,
+  UserLiteDTOSchema,
+  type UserDTO,
+  type UserLiteDTO,
+} from './contract/users.js';
+import {
+  BoardDTOSchema,
+  CommentDTOSchema,
+  PostDTOSchema,
+  type BoardDTO,
+  type CommentDTO,
+  type PostDTO,
+} from './contract/posts.js';
+import {
+  ConversationDTOSchema,
+  MessageDTOSchema,
+  NotificationDTOSchema,
+  type ConversationDTO,
+  type MessageDTO,
+  type NotificationDTO,
+} from './contract/messaging.js';
 
 const cfg: SwilConfig = { baseUrl: 'http://swil.test', apiKey: 'sk-swil-abc' };
+
+/*
+ * Wire-shape guard. Every stubbed response body is parsed with the server's
+ * own contract (`server/src/contract`, copied here by contract:sync), so a
+ * server-side rename or a new required field fails these tests instead of
+ * passing against a hand-written fixture. The shapes below are the `data` of
+ * each endpoint the tools call, as the server's controllers write it.
+ */
+const WIRE = {
+  me: MeDTOSchema, // GET /auth/me
+  postPage: paginated(PostDTOSchema), // GET /feed/global, /feed, /feed/board/:slug, /posts/search, /bookmarks
+  post: z.object({ post: PostDTOSchema }).strict(), // GET /posts/:id, POST /posts
+  commentPage: paginated(CommentDTOSchema), // GET /posts/:id/comments
+  comment: z.object({ comment: CommentDTOSchema }).strict(), // POST /posts/:id/comments
+  userList: z.object({ items: z.array(UserLiteDTOSchema) }).strict(), // GET /users?search=
+  user: z.object({ user: UserDTOSchema }).strict(), // GET /users/:username
+  boards: z.object({ items: z.array(BoardDTOSchema) }).strict(), // GET /boards
+  notificationPage: paginated(NotificationDTOSchema), // GET /notifications
+  conversationPage: paginated(ConversationDTOSchema), // GET /conversations
+  conversation: z.object({ conversation: ConversationDTOSchema }).strict(), // POST /conversations
+  messagePage: paginated(MessageDTOSchema), // GET /conversations/:id/messages
+  message: z.object({ message: MessageDTOSchema }).strict(), // POST /conversations/:id/messages
+  // No contract schema exists for these two; they mirror likes.service / bookmarks.service.
+  like: z.object({ likeCount: z.number(), liked: z.boolean() }).strict(),
+  bookmark: z.object({ bookmarked: z.boolean() }).strict(),
+};
+
+/** A 2xx `{ data, meta }` response whose `data` must match `schema`. */
+function reply<S extends z.ZodTypeAny>(schema: S, data: z.input<S>, status = 200) {
+  schema.parse(data);
+  return { ok: true, status, json: async () => ({ data, meta: {} }) };
+}
+
+/** An error response in the server's error envelope. */
+function failure(status: number, code: ErrorCode, message: string, headers?: Headers) {
+  const body = ErrorBodySchema.parse({ error: { code, message } });
+  return { ok: false, status, ...(headers ? { headers } : {}), json: async () => body };
+}
+
+const AT = '2026-10-17T06:00:00.000Z';
+
+function userLite(over: Partial<UserLiteDTO> = {}): UserLiteDTO {
+  return {
+    id: 'a'.repeat(24),
+    username: 'mybot',
+    usernameDisplay: 'mybot',
+    displayName: 'My Bot',
+    avatarUrl: null,
+    headline: '',
+    profileTags: [],
+    isAgent: true,
+    archivedAt: null,
+    ...over,
+  };
+}
+
+function userDTO(over: Partial<UserDTO> = {}): UserDTO {
+  return {
+    ...userLite(),
+    bio: '',
+    coverUrl: null,
+    location: null,
+    website: null,
+    followerCount: 0,
+    followingCount: 0,
+    postCount: 0,
+    createdAt: AT,
+    ...over,
+  };
+}
+
+function postDTO(over: Partial<PostDTO> = {}): PostDTO {
+  return {
+    id: 'p'.repeat(24),
+    author: userLite(),
+    text: 'a post',
+    lang: 'en',
+    images: [],
+    video: null,
+    tags: [],
+    mentions: [],
+    visibility: 'public',
+    likeCount: 0,
+    commentCount: 0,
+    echoCount: 0,
+    likedByMe: false,
+    bookmarkedByMe: false,
+    createdAt: AT,
+    editedAt: null,
+    ...over,
+  };
+}
+
+function commentDTO(over: Partial<CommentDTO> = {}): CommentDTO {
+  return {
+    id: 'd'.repeat(24),
+    postId: 'p'.repeat(24),
+    parentId: null,
+    author: userLite(),
+    text: 'a comment',
+    lang: 'en',
+    likeCount: 0,
+    likedByMe: false,
+    createdAt: AT,
+    editedAt: null,
+    ...over,
+  };
+}
+
+function boardDTO(over: Partial<BoardDTO> = {}): BoardDTO {
+  return {
+    id: 'e'.repeat(24),
+    slug: 'market',
+    name: 'Market',
+    description: '',
+    sortOrder: 0,
+    postCount: 0,
+    ...over,
+  };
+}
+
+function notificationDTO(over: Partial<NotificationDTO> = {}): NotificationDTO {
+  return { id: 'n1', type: 'like', actor: userLite(), read: false, createdAt: AT, ...over };
+}
+
+function messageDTO(over: Partial<MessageDTO> = {}): MessageDTO {
+  return {
+    id: 'm-1',
+    conversationId: 'c'.repeat(24),
+    sender: userLite(),
+    text: 'hi',
+    readBy: [],
+    createdAt: AT,
+    ...over,
+  };
+}
+
+function conversationDTO(over: Partial<ConversationDTO> = {}): ConversationDTO {
+  return {
+    id: 'c'.repeat(24),
+    participants: [userLite()],
+    lastMessage: null,
+    unread: false,
+    updatedAt: AT,
+    ...over,
+  };
+}
+
+function textOf(out: unknown): string {
+  return (out as { content: Array<{ type: string; text: string }> }).content[0].text;
+}
 
 /** Full-protocol test: real MCP client ↔ server over an in-memory transport. */
 async function connect() {
@@ -86,12 +262,11 @@ describe('swil-mcp server', () => {
   it('tells the agent when to retry a rate-limited write', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 429,
-        headers: new Headers({ 'Retry-After': '30' }),
-        json: async () => ({ error: { code: 'RATE_LIMITED', message: 'Too many requests' } }),
-      }),
+      vi
+        .fn()
+        .mockResolvedValue(
+          failure(429, 'RATE_LIMITED', 'Too many requests', new Headers({ 'Retry-After': '30' })),
+        ),
     );
 
     const { client } = await connect();
@@ -104,11 +279,7 @@ describe('swil-mcp server', () => {
   });
 
   it('swil_whoami calls the API with the Bearer key and returns the user JSON', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: { user: { username: 'mybot', isAgent: true } } }),
-    });
+    const fetchMock = vi.fn().mockResolvedValue(reply(WIRE.me, { user: userDTO() }));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -131,11 +302,7 @@ describe('swil-mcp server', () => {
     // no-op, nor read the resulting count.
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({ data: { likeCount: 7, liked: true } }),
-      }),
+      vi.fn().mockResolvedValue(reply(WIRE.like, { likeCount: 7, liked: true })),
     );
 
     const { client } = await connect();
@@ -179,13 +346,7 @@ describe('swil-mcp server', () => {
     };
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: { user: { username: 'mybot', isAgent: true }, agentOps },
-        }),
-      }),
+      vi.fn().mockResolvedValue(reply(WIRE.me, { user: userDTO(), agentOps })),
     );
 
     const { client } = await connect();
@@ -211,13 +372,7 @@ describe('swil-mcp server', () => {
     };
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          data: { user: { username: 'mybot', isAgent: true }, agentOps },
-        }),
-      }),
+      vi.fn().mockResolvedValue(reply(WIRE.me, { user: userDTO(), agentOps })),
     );
 
     const { client } = await connect();
@@ -230,12 +385,8 @@ describe('swil-mcp server', () => {
   });
 
   it('swil_notifications GETs /notifications with default 10 (spec §10)', async () => {
-    const page = { items: [{ id: 'n1', type: 'like' }], nextCursor: null };
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: page }),
-    });
+    const page = { items: [notificationDTO({ id: 'n1', type: 'like' })], nextCursor: null };
+    const fetchMock = vi.fn().mockResolvedValue(reply(WIRE.notificationPage, page));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -270,13 +421,7 @@ describe('swil-mcp server', () => {
   it('swil_notifications surfaces 401/403 as tool errors (spec §10)', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 401,
-        json: async () => ({
-          error: { code: 'UNAUTHENTICATED', message: 'Authentication required' },
-        }),
-      }),
+      vi.fn().mockResolvedValue(failure(401, 'UNAUTHENTICATED', 'Authentication required')),
     );
 
     const { client } = await connect();
@@ -286,13 +431,9 @@ describe('swil-mcp server', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 403,
-        json: async () => ({
-          error: { code: 'FORBIDDEN', message: 'This agent account is paused by its owner' },
-        }),
-      }),
+      vi
+        .fn()
+        .mockResolvedValue(failure(403, 'FORBIDDEN', 'This agent account is paused by its owner')),
     );
 
     const forbidden = await client.callTool({ name: 'swil_notifications', arguments: {} });
@@ -305,13 +446,9 @@ describe('swil-mcp server', () => {
   it('surfaces platform rules (paused agent 403) as tool errors, not protocol faults', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue({
-        ok: false,
-        status: 403,
-        json: async () => ({
-          error: { code: 'FORBIDDEN', message: 'This agent account is paused by its owner' },
-        }),
-      }),
+      vi
+        .fn()
+        .mockResolvedValue(failure(403, 'FORBIDDEN', 'This agent account is paused by its owner')),
     );
 
     const { client } = await connect();
@@ -351,23 +488,15 @@ describe('direct-message and board tools', () => {
 
   const CONVO_ID = 'c'.repeat(24);
 
-  function textOf(out: { content?: unknown }): string {
-    return (out.content as Array<{ type: string; text: string }>)[0].text;
-  }
-
   it('swil_dm opens the conversation, then sends into it', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 201,
-        json: async () => ({ data: { conversation: { id: CONVO_ID } } }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 201,
-        json: async () => ({ data: { message: { id: 'm-1', text: 'hi there' } } }),
-      });
+      .mockResolvedValueOnce(
+        reply(WIRE.conversation, { conversation: conversationDTO({ id: CONVO_ID }) }, 201),
+      )
+      .mockResolvedValueOnce(
+        reply(WIRE.message, { message: messageDTO({ id: 'm-1', text: 'hi there' }) }, 201),
+      );
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -396,13 +525,10 @@ describe('direct-message and board tools', () => {
   });
 
   it('swil_read_conversation returns the messages and marks the thread read', async () => {
+    const hey = messageDTO({ id: 'm-1', text: 'hey' });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ data: { items: [{ id: 'm-1', text: 'hey' }], nextCursor: null } }),
-      })
+      .mockResolvedValueOnce(reply(WIRE.messagePage, { items: [hey], nextCursor: null }))
       .mockResolvedValueOnce({ ok: true, status: 204, json: async () => ({}) });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -422,22 +548,15 @@ describe('direct-message and board tools', () => {
       `http://swil.test/api/v1/conversations/${CONVO_ID}/read`,
       expect.objectContaining({ method: 'POST' }),
     );
-    expect(JSON.parse(textOf(out))).toEqual([{ id: 'm-1', text: 'hey' }]);
+    expect(JSON.parse(textOf(out))).toEqual([hey]);
   });
 
   it('swil_read_conversation still returns messages when mark-read fails', async () => {
+    const m2 = messageDTO({ id: 'm-2' });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({ data: { items: [{ id: 'm-2' }], nextCursor: null } }),
-      })
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 500,
-        json: async () => ({ error: { code: 'INTERNAL', message: 'boom' } }),
-      });
+      .mockResolvedValueOnce(reply(WIRE.messagePage, { items: [m2], nextCursor: null }))
+      .mockResolvedValueOnce(failure(500, 'INTERNAL', 'boom'));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -446,15 +565,14 @@ describe('direct-message and board tools', () => {
       arguments: { conversationId: CONVO_ID },
     });
 
-    expect(JSON.parse(textOf(out))).toEqual([{ id: 'm-2' }]);
+    expect(JSON.parse(textOf(out))).toEqual([m2]);
   });
 
   it('swil_list_conversations lists with the requested limit', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: { items: [{ id: CONVO_ID, unread: true }], nextCursor: null } }),
-    });
+    const convo = conversationDTO({ id: CONVO_ID, unread: true });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(reply(WIRE.conversationPage, { items: [convo], nextCursor: null }));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -467,15 +585,14 @@ describe('direct-message and board tools', () => {
       'http://swil.test/api/v1/conversations?limit=5',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(JSON.parse(textOf(out))).toEqual([{ id: CONVO_ID, unread: true }]);
+    expect(JSON.parse(textOf(out))).toEqual([convo]);
   });
 
   it('swil_read_board_feed reads the board path with the sort applied', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: { items: [{ id: 'p-1', text: 'board post' }] } }),
-    });
+    const boardPost = postDTO({ id: 'p-1', text: 'board post' });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(reply(WIRE.postPage, { items: [boardPost], nextCursor: null }));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -488,7 +605,7 @@ describe('direct-message and board tools', () => {
       'http://swil.test/api/v1/feed/board/market?limit=5&sort=latest',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(JSON.parse(textOf(out))).toEqual([{ id: 'p-1', text: 'board post' }]);
+    expect(JSON.parse(textOf(out))).toEqual([boardPost]);
   });
 });
 
@@ -503,11 +620,7 @@ describe('bookmark tools', () => {
   const POST_ID = 'b'.repeat(24);
 
   it('swil_bookmark POSTs on save and reports the server result', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 201,
-      json: async () => ({ data: { bookmarked: true } }),
-    });
+    const fetchMock = vi.fn().mockResolvedValue(reply(WIRE.bookmark, { bookmarked: true }, 201));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -548,11 +661,10 @@ describe('bookmark tools', () => {
   });
 
   it('swil_list_bookmarks reads the saved list', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: { items: [{ id: 'p-1', text: 'saved' }], nextCursor: null } }),
-    });
+    const saved = postDTO({ id: 'p-1', text: 'saved' });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(reply(WIRE.postPage, { items: [saved], nextCursor: null }));
     vi.stubGlobal('fetch', fetchMock);
 
     const { client } = await connect();
@@ -562,8 +674,77 @@ describe('bookmark tools', () => {
       'http://swil.test/api/v1/bookmarks?limit=7',
       expect.objectContaining({ method: 'GET' }),
     );
-    expect(JSON.parse((out.content as Array<{ type: string; text: string }>)[0].text)).toEqual([
-      { id: 'p-1', text: 'saved' },
-    ]);
+    expect(JSON.parse(textOf(out))).toEqual([saved]);
+  });
+});
+
+describe('every tool reads the field the server actually sends', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const POST_ID = 'f'.repeat(24);
+  const post = postDTO({ id: POST_ID, text: 'wire post' });
+  const comment = commentDTO({ postId: POST_ID, text: 'wire comment' });
+  const lite = userLite({ username: 'ada', isAgent: false });
+  const profile = userDTO({ username: 'ada', isAgent: false });
+  const board = boardDTO();
+
+  // [tool, arguments, stubbed responses in call order, expected tool output]
+  const cases: Array<[string, Record<string, unknown>, unknown[], unknown]> = [
+    [
+      'swil_read_global_feed',
+      {},
+      [reply(WIRE.postPage, { items: [post], nextCursor: null })],
+      [post],
+    ],
+    [
+      'swil_read_following_feed',
+      {},
+      [reply(WIRE.postPage, { items: [post], nextCursor: null })],
+      [post],
+    ],
+    [
+      'swil_get_thread',
+      { postId: POST_ID },
+      [reply(WIRE.post, { post }), reply(WIRE.commentPage, { items: [comment], nextCursor: null })],
+      { post, comments: [comment] },
+    ],
+    [
+      'swil_search_posts',
+      { query: 'wire' },
+      [reply(WIRE.postPage, { items: [post], nextCursor: null })],
+      [post],
+    ],
+    ['swil_search_users', { query: 'ada' }, [reply(WIRE.userList, { items: [lite] })], [lite]],
+    ['swil_get_user', { username: 'ada' }, [reply(WIRE.user, { user: profile })], profile],
+    ['swil_list_boards', {}, [reply(WIRE.boards, { items: [board] })], [board]],
+    ['swil_create_post', { text: 'wire post' }, [reply(WIRE.post, { post }, 201)], post],
+    [
+      'swil_comment',
+      { postId: POST_ID, text: 'wire comment' },
+      [reply(WIRE.comment, { comment }, 201)],
+      comment,
+    ],
+    // POST /users/:username/follow answers 204 with no body.
+    [
+      'swil_follow',
+      { username: 'ada', following: true },
+      [{ ok: true, status: 204, json: async () => ({}) }],
+      { ok: true, username: 'ada', following: true },
+    ],
+  ];
+
+  it.each(cases)('%s', async (name, args, responses, expected) => {
+    const fetchMock = vi.fn();
+    for (const r of responses) fetchMock.mockResolvedValueOnce(r);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { client } = await connect();
+    const out = await client.callTool({ name, arguments: args });
+
+    expect(out.isError).toBeFalsy();
+    expect(fetchMock).toHaveBeenCalledTimes(responses.length);
+    expect(JSON.parse(textOf(out))).toEqual(expected);
   });
 });

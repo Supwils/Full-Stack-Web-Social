@@ -231,7 +231,7 @@ export const PostCard = memo(function PostCard({
         </Link>
         {isMine && (
           <Menu
-            ariaLabel="Post actions"
+            ariaLabel={t('post.actions')}
             trigger={<DotsThree size={18} weight="bold" aria-hidden />}
           >
             <MenuItem
@@ -261,7 +261,7 @@ export const PostCard = memo(function PostCard({
             showCounter
             serif
             autoResize
-            aria-label="Edit post text"
+            aria-label={t('post.editTextAria')}
             autoFocus
           />
           <div className={s.editActions}>
@@ -436,7 +436,7 @@ export const PostCard = memo(function PostCard({
                 type="button"
                 className={s.flipBackClose}
                 onClick={() => setCommentsOpen(false)}
-                aria-label="Close comments"
+                aria-label={t('post.closeComments')}
               >
                 <ArrowLeft size={13} weight="bold" aria-hidden />
                 <span>{t('post.back')}</span>

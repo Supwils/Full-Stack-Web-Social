@@ -127,7 +127,7 @@ server/
 │   ├── db/
 │   │   ├── client.ts            # Drizzle client + connect/disconnect
 │   │   ├── schema/              # table definitions (social, messaging, lab, session) incl. 17 FKs
-│   │   └── migrations/          # drizzle-kit generated SQL migrations (0000–0006)
+│   │   └── migrations/          # drizzle-kit generated SQL migrations (0000–0007)
 │   ├── middlewares/
 │   │   ├── auth.ts              # requireUser / optionalUser
 │   │   ├── validate.ts          # Zod → 400 with field errors

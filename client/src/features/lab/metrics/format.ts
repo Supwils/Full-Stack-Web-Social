@@ -1,13 +1,16 @@
 /** Pure helpers for the Era 3 dashboard: number formatting, chart rows, verdict wording. */
 import type { ArmId, MetricBlock, Verdict } from '@/features/lab/types';
-import { finite, fmtNum, fmtPct } from '../format';
+import { finite, fmtPct, fmtSig } from '../format';
 import { ARM_IDS } from './armColors';
 
-export { fmtNum, fmtPct, fmtRatio } from '../format';
+export { fmtNum, fmtPct, fmtRatio, fmtSig } from '../format';
 
-/** (b) is a share of candidates; (a) and (c) are similarities and their slopes. */
+/**
+ * (b) is a share of candidates; (a) and (c) are similarities and their slopes,
+ * printed to 4 significant digits so a per-round slope is not rounded away.
+ */
 export function metricFormat(key: MetricBlock['key']): (v: number | null | undefined) => string {
-  return key === 'repetition' ? fmtPct : (v) => fmtNum(v);
+  return key === 'repetition' ? fmtPct : (v) => fmtSig(v);
 }
 
 export type ChartRow = { ordinal: number; roundId: string; population: number | null } & Record<

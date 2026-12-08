@@ -7,6 +7,7 @@
  */
 import { and, or, eq, lt, gt, type SQL, type AnyColumn } from 'drizzle-orm';
 import { ID_RE } from '../contract/common';
+import { parseStorableTime } from './dates';
 
 export interface Cursor {
   t: string;
@@ -33,8 +34,9 @@ export function decodeCursor(raw: unknown): Cursor | null {
     const parsed = JSON.parse(json) as Partial<Cursor>;
     if (typeof parsed.t !== 'string' || typeof parsed.id !== 'string') return null;
     if (!ID_RE.test(parsed.id)) return null;
-    // `new Date(t)` downstream throws on an Invalid Date — a client-controlled 500.
-    if (Number.isNaN(Date.parse(parsed.t))) return null;
+    // `new Date(t)` downstream throws on an Invalid Date, and Postgres rejects a
+    // year outside 1..9999 — either is a client-controlled 500.
+    if (!parseStorableTime(parsed.t)) return null;
     return { t: parsed.t, id: parsed.id };
   } catch {
     return null;

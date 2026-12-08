@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import '@/i18n';
+import i18n from '@/i18n';
 import { useSession } from '@/stores/session.store';
 import { useUI } from '@/stores/ui.store';
 import { makeUser } from '@/test/fixtures';
+import { qk } from '@/api/queryKeys';
 
 const mocks = vi.hoisted(() => ({
   login: vi.fn(),
@@ -21,8 +22,10 @@ vi.mock('sonner', () => ({
 
 import AuthPage from './login';
 
-function renderAt(entry: string | { pathname: string; state?: unknown }) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderAt(
+  entry: string | { pathname: string; state?: unknown },
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[entry]}>
@@ -159,6 +162,21 @@ describe('AuthPage — login', () => {
     expect(banner.textContent).toBe('Invalid credentials');
     expect(useSession.getState().user).toBeNull();
   });
+
+  it('falls back to the translated failure text when the error has no message', async () => {
+    mocks.login.mockRejectedValue({});
+    await i18n.changeLanguage('zh');
+    try {
+      renderAt('/login');
+      const form = screen.getByLabelText('用户名或邮箱').closest('form') as HTMLElement;
+      fill(within(form).getAllByRole('textbox')[0], 'alice');
+      fill(form.querySelector('input[type="password"]') as HTMLElement, 'wrong');
+      fireEvent.submit(form);
+      expect((await screen.findByRole('alert')).textContent).toBe('登录失败');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
+  });
 });
 
 describe('AuthPage — register', () => {
@@ -194,6 +212,44 @@ describe('AuthPage — register', () => {
     expect(await screen.findByText('FEED-DEST')).toBeTruthy();
     expect(useSession.getState().user?.id).toBe('u2');
     expect(mocks.toastSuccess).toHaveBeenCalledWith('Welcome, newbie');
+  });
+
+  it('drops the guest-era cache on register, as login does', async () => {
+    // Feed pages fetched as a guest are cached without the viewer's likes,
+    // bookmarks and follows; a new member must not be shown them.
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(qk.feed.global(), { pages: [{ items: [], nextCursor: null }], pageParams: [] });
+    const user = makeUser({ id: 'u2', usernameDisplay: 'newbie' });
+    mocks.register.mockResolvedValue(user);
+    renderAt('/register', qc);
+
+    const form = registerForm();
+    fillRegisterFields(form);
+    fill(challengeInput(form), '10');
+    now += 5_000;
+    fireEvent.submit(form);
+
+    expect(await screen.findByText('FEED-DEST')).toBeTruthy();
+    expect(qc.getQueryData(qk.feed.global())).toBeUndefined();
+    expect(qc.getQueryData(qk.auth.me)).toEqual(user);
+  });
+
+  it('falls back to the translated failure text when registration fails without a message', async () => {
+    mocks.register.mockRejectedValue({});
+    await i18n.changeLanguage('zh');
+    try {
+      renderAt('/register');
+      const form = screen.getByLabelText('邮箱').closest('form') as HTMLElement;
+      fill(within(form).getByLabelText('用户名'), 'newbie');
+      fill(within(form).getByLabelText('邮箱'), 'newbie@example.com');
+      fill(form.querySelector('input[type="password"]') as HTMLElement, 'password1');
+      fill(within(form).getByLabelText(/5 \+ 5/), '10');
+      now += 5_000;
+      fireEvent.submit(form);
+      expect((await within(form).findByRole('alert')).textContent).toBe('注册失败');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 
   it('returns a new member to the page they were reading', async () => {

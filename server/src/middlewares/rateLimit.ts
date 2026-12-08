@@ -30,8 +30,12 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
   skip: () => limitersOff,
   keyGenerator: (req: Request) => {
-    const body = (req.body ?? {}) as { usernameOrEmail?: string; username?: string };
-    const identifier = (body.usernameOrEmail ?? body.username ?? '').toLowerCase();
+    const body = (req.body ?? {}) as { usernameOrEmail?: unknown; username?: unknown };
+    const raw = body.usernameOrEmail ?? body.username;
+    // Normalised exactly as authenticate() does (lowercase + trim): otherwise
+    // "alice", "alice " and " alice" are separate buckets against one account.
+    // This runs before validate(), so the body is untrusted: non-strings key as ''.
+    const identifier = typeof raw === 'string' ? raw.toLowerCase().trim() : '';
     return `${ipKeyGenerator(req.ip ?? '')}:${identifier}`;
   },
   handler: () => onLimit(),

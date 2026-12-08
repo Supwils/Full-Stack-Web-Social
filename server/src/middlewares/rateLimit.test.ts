@@ -136,4 +136,26 @@ describe('loginLimiter in production mode', () => {
     // … and the same account from a different ip is too.
     expect(await hit(prod.loginLimiter, attempt('alice', '203.0.113.100'))).toBe('pass');
   });
+
+  it('trims the identifier the way authenticate() does, so padding cannot mint new buckets', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.resetModules();
+    const prod = await import('./rateLimit');
+
+    const attempt = (identifier: unknown) =>
+      makeReq({ ip: '203.0.113.120', body: { usernameOrEmail: identifier } as never });
+
+    for (let i = 0; i < 5; i += 1) {
+      expect(await hit(prod.loginLimiter, attempt('carol'))).toBe('pass');
+    }
+    // authenticate() lowercases AND trims, so these all hit the same account.
+    for (const padded of ['carol ', ' carol', '\tCAROL\n']) {
+      expect(await hit(prod.loginLimiter, attempt(padded))).toMatchObject({
+        name: 'AppError',
+        status: 429,
+      });
+    }
+    // A non-string identifier must not throw inside the key generator.
+    expect(await hit(prod.loginLimiter, attempt(42))).toBe('pass');
+  });
 });

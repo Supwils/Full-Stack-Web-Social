@@ -7,6 +7,7 @@ import {
   useCallback,
 } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { qk } from '@/api/queryKeys';
 import { toast } from 'sonner';
 import { X, Eye, EyeSlash } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +35,7 @@ export default function SettingsRoute() {
   usePageTitle(t('nav.settings'));
   const user = useSession((st) => st.user);
   const setUser = useSession((st) => st.setUser);
+  const qc = useQueryClient();
 
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
@@ -85,6 +87,8 @@ export default function SettingsRoute() {
     mutationFn: () => usersApi.updateMe({ displayName, bio, headline, profileTags }),
     onSuccess: (updated) => {
       setUser(updated);
+      // The profile page reads the account through its own query; refresh it.
+      void qc.invalidateQueries({ queryKey: qk.users.byUsername(updated.username) });
       toast.success(t('settings.profile.saved'));
     },
     onError: (err) => toast.error((err as unknown as ApiError).message),
@@ -93,7 +97,10 @@ export default function SettingsRoute() {
   const avatar = useMutation({
     mutationFn: (file: File) => usersApi.updateAvatar(file),
     onSuccess: (url) => {
-      if (user) setUser({ ...user, avatarUrl: url });
+      if (user) {
+        setUser({ ...user, avatarUrl: url });
+        void qc.invalidateQueries({ queryKey: qk.users.byUsername(user.username) });
+      }
       toast.success(t('settings.avatar.updated'));
     },
     onError: (err) => toast.error((err as unknown as ApiError).message),
@@ -143,7 +150,6 @@ export default function SettingsRoute() {
     usersApi.updateMe({ preferences: { theme: val } }).catch(() => {});
   };
 
-  const qc = useQueryClient();
   const autoTranslate = user?.preferences?.autoTranslate !== false;
   const changeAutoTranslate = async (on: boolean) => {
     const updated = await usersApi

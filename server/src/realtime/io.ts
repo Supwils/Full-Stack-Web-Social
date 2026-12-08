@@ -177,6 +177,18 @@ export function getIO(): IOServer | null {
   return io;
 }
 
+/**
+ * Shutdown: drop every socket and close the engine, which also closes the
+ * attached http server. Deliberately not `disconnectSockets()` first — a client
+ * told 'io server disconnect' does not auto-reconnect; a closed transport does.
+ */
+export async function closeIO(): Promise<void> {
+  const server = io;
+  if (!server) return;
+  io = null;
+  await server.close();
+}
+
 export function userRoom(userId: string): string {
   return `user:${userId}`;
 }

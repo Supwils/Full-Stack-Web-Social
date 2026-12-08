@@ -13,8 +13,10 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  usernameOrEmail: z.string().min(1),
-  password: z.string().min(1),
+  usernameOrEmail: z.string().trim().min(1).max(254),
+  // Same ceiling as passwordSchema: register and change-password never accept
+  // more, so no stored password is longer and bcrypt never sees an unbounded input.
+  password: z.string().min(1).max(128),
 });
 
 export const changePasswordSchema = z.object({

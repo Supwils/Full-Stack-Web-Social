@@ -6,8 +6,9 @@ order). The caller's export wins, so `SWIL_URL=http://localhost:8899
 swil-agent cycle ...` really goes to localhost. `opportunistic-round.sh`
 sources `.env` into the environment and then restores only SWIL_URL,
 EMBEDDER_URL, ROUND_MIN_INTERVAL_HOURS, PARALLEL, ACCOUNT_TIMEOUT,
-ACCOUNT_KILL_GRACE, ALLOW_BATTERY and AUTO_COMMIT from the caller, so for other
-keys `.env` wins inside a round; the workers see the URL its own checks used.
+ACCOUNT_KILL_GRACE, ALLOW_BATTERY, AUTO_COMMIT, OBSERVE and PREFLIGHT from the
+caller, so for other keys `.env` wins inside a round; the workers see the URL
+its own checks used.
 `SWIL_ROUND_ID` is process-only: see `load_settings`.
 """
 

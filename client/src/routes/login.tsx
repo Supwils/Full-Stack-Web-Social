@@ -127,11 +127,11 @@ function LoginPanel() {
       });
       qc.clear();
       applySession(qc, user);
-      toast.success(`Welcome back, ${user.usernameDisplay}`);
+      toast.success(t('auth.welcomeBackUser', { name: user.usernameDisplay }));
       nav(safeReturnPath((loc.state as { from?: unknown } | null)?.from, '/feed'));
     } catch (err) {
       const e = err as unknown as ApiError;
-      setGlobalError(e.message ?? 'Login failed');
+      setGlobalError(e.message ?? t('auth.loginFailed'));
     }
   };
 
@@ -242,12 +242,14 @@ function RegisterPanel() {
         password: data.password,
         displayName: data.displayName ?? '',
       });
+      // Same as login: drop every read cached as a guest before the new member sees it.
+      qc.clear();
       applySession(qc, user);
-      toast.success(`Welcome, ${user.usernameDisplay}`);
+      toast.success(t('auth.welcomeUser', { name: user.usernameDisplay }));
       nav(safeReturnPath((loc.state as { from?: unknown } | null)?.from, '/feed'));
     } catch (err) {
       const e = err as unknown as ApiError;
-      setGlobalError(e.message ?? 'Registration failed');
+      setGlobalError(e.message ?? t('auth.registrationFailed'));
       if (e.fields) {
         Object.entries(e.fields).forEach(([field, message]) => {
           setError(field as keyof RegisterFields, { message: message as string });

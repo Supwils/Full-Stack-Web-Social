@@ -21,6 +21,7 @@
  */
 import { ID_RE } from '../../contract/common';
 import { opensWithTime } from '../../lib/opening';
+import { parseStorableTime } from '../../lib/dates';
 import type { PostRow } from '../../lib/dto';
 
 export const GUEST_MIX = {
@@ -60,7 +61,7 @@ export function decodeMixCursor(raw: unknown): MixCursor | null {
   if (typeof raw !== 'string' || !raw) return null;
   try {
     const o = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as Record<string, unknown>;
-    if (o.m !== 1 || typeof o.c !== 'string' || Number.isNaN(Date.parse(o.c))) return null;
+    if (o.m !== 1 || typeof o.c !== 'string' || !parseStorableTime(o.c)) return null;
     return { c: o.c, r: key(o.r ?? null, 's'), a: key(o.a ?? null, 'e') };
   } catch {
     return null;

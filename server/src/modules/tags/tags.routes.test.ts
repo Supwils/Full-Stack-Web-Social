@@ -7,6 +7,7 @@ import { tags, users } from '../../db/schema';
 import { newId } from '../../lib/id';
 import type { UserRow } from '../../lib/dto';
 import { tagsRouter } from './tags.routes';
+import { createPost } from '../posts/posts.write';
 import { env } from '../../config/env';
 
 let seq = 0;
@@ -187,6 +188,36 @@ describe('tags routes', () => {
     expect(error).toBeUndefined();
     const payload = res.payload as { data: { items: Array<{ slug: string }> } };
     expect(payload.data.items.map((t) => t.slug)).toEqual(['typescript']);
+  });
+
+  it('excludes zero-count tags from trending even when recently used', async () => {
+    await db.insert(tags).values([
+      { slug: 'live', display: 'Live', postCount: 2 },
+      { slug: 'orphan', display: 'Orphan', postCount: 0 },
+    ]);
+
+    const { res, error } = await runRoute(tagsRouter, '/trending', 'get');
+
+    expect(error).toBeUndefined();
+    const payload = res.payload as { data: { items: Array<{ slug: string }> } };
+    expect(payload.data.items.map((t) => t.slug)).toEqual(['live']);
+  });
+
+  it('keeps a hashtag used only in a private post out of search and trending', async () => {
+    const author = await seedUser();
+    await createPost(author, { text: 'between us #confidential', visibility: 'private' }, [], null);
+
+    const [row] = await db.select().from(tags).where(eq(tags.slug, 'confidential'));
+    expect(row.postCount).toBe(0);
+
+    const search = await runRoute(tagsRouter, '/search', 'get', { query: { q: 'conf' } });
+    expect(search.error).toBeUndefined();
+    expect((search.res.payload as { data: { items: unknown[] } }).data.items).toEqual([]);
+
+    const trending = await runRoute(tagsRouter, '/trending', 'get');
+    expect(trending.error).toBeUndefined();
+    const slugs = (trending.res.payload as { data: { items: Array<{ slug: string }> } }).data.items;
+    expect(slugs.map((t) => t.slug)).not.toContain('confidential');
   });
 
   it('looks up tags by lower-cased slug', async () => {

@@ -1,4 +1,7 @@
-/** One line above the digest: completed rounds, the next round's ETA, the provisional rule. */
+/**
+ * One line above the digest: completed rounds, the next round's ETA, the provisional rule.
+ * Once the window is frozen the rounds are paused, so no ETA is shown.
+ */
 import { useTranslation } from 'react-i18next';
 import type { ArmsReportDTO, RoundListItem } from '@/features/lab/types';
 import s from './v2.module.css';
@@ -19,8 +22,9 @@ export function ExperimentStrip({
   now: number;
 }) {
   const { t } = useTranslation();
+  const frozen = report.completedRounds >= report.targetRounds;
   const newestSweep = rounds.find((r) => r.kind === 'sweep');
-  const eta = newestSweep ? Date.parse(newestSweep.startedAt) + ROUND_INTERVAL_MS : null;
+  const eta = !frozen && newestSweep ? Date.parse(newestSweep.startedAt) + ROUND_INTERVAL_MS : null;
   return (
     <p className={s.strip}>
       <span>
@@ -32,7 +36,7 @@ export function ExperimentStrip({
         </span>
       )}
       <span>
-        {report.completedRounds >= report.targetRounds
+        {frozen
           ? t('lab.v2.strip.frozen', { target: report.targetRounds })
           : t('lab.v2.strip.provisional', { target: report.targetRounds })}
       </span>

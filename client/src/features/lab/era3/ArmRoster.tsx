@@ -13,11 +13,13 @@ import s from '../metrics/metrics.module.css';
 export function ArmRoster({
   agents,
   loading,
+  error = false,
   focusedUsername,
   onFocus,
 }: {
   agents: AgentSummaryDTO[];
   loading: boolean;
+  error?: boolean;
   focusedUsername: string | null;
   onFocus: (u: string) => void;
 }) {
@@ -53,6 +55,7 @@ export function ArmRoster({
       <AgentGrid
         agents={arm === 'all' ? agents : agents.filter((a) => a.arm === arm)}
         loading={loading}
+        error={error}
         focusedUsername={focusedUsername}
         onFocus={onFocus}
         familyBadge

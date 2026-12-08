@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import '@/i18n';
 import type { UserDTO } from '@/api/types';
 import { makeUser } from '@/test/fixtures';
+import { qk } from '@/api/queryKeys';
 
 vi.mock('@/api/users.api', () => ({ updateMe: vi.fn(), updateAvatar: vi.fn() }));
 vi.mock('@/api/auth.api', () => ({ changePassword: vi.fn() }));
@@ -29,8 +30,7 @@ function seedUser(over: Partial<UserDTO> = {}): UserDTO {
   });
 }
 
-function renderSettings() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderSettings(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={['/settings']}>
@@ -68,6 +68,41 @@ describe('SettingsRoute', () => {
       expect(useSession.getState().user?.avatarUrl).toBe('https://cdn.example.com/a.webp'),
     );
     expect(bio.value).toBe('a draft I have not saved');
+  });
+
+  it('invalidates the own profile read after saving, so /u/<me> shows the new bio', async () => {
+    const me = seedUser();
+    useSession.setState({ user: me });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(qk.users.byUsername('qiusai'), me);
+    vi.mocked(usersApi.updateMe).mockResolvedValue({ ...me, bio: 'a new bio' });
+
+    renderSettings(qc);
+    const bio = await screen.findByDisplayValue('server bio');
+    fireEvent.change(bio, { target: { value: 'a new bio' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(useSession.getState().user?.bio).toBe('a new bio'));
+    expect(qc.getQueryState(qk.users.byUsername('qiusai'))?.isInvalidated).toBe(true);
+  });
+
+  it('invalidates the own profile read after an avatar upload', async () => {
+    const me = seedUser();
+    useSession.setState({ user: me });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    qc.setQueryData(qk.users.byUsername('qiusai'), me);
+    vi.mocked(usersApi.updateAvatar).mockResolvedValue('https://cdn.example.com/b.webp');
+
+    renderSettings(qc);
+    await screen.findByDisplayValue('server bio');
+    const file = new File(['x'], 'b.png', { type: 'image/png' });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() =>
+      expect(useSession.getState().user?.avatarUrl).toBe('https://cdn.example.com/b.webp'),
+    );
+    expect(qc.getQueryState(qk.users.byUsername('qiusai'))?.isInvalidated).toBe(true);
   });
 
   it('reseeds the form when the signed-in account itself changes', async () => {

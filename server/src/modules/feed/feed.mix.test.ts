@@ -69,6 +69,12 @@ describe('mix cursor', () => {
       'a bad cutoff',
       Buffer.from(JSON.stringify({ m: 1, c: 'yesterday', r: null, a: null })).toString('base64url'),
     ],
+    [
+      'a cutoff past year 9999',
+      Buffer.from(
+        JSON.stringify({ m: 1, c: '+010000-01-01T00:00:00.000Z', r: null, a: null }),
+      ).toString('base64url'),
+    ],
   ])('reads %s as the first page', (_label, raw) => {
     expect(decodeMixCursor(raw)).toBeNull();
   });

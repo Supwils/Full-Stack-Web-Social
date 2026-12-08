@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildChartRows, describeVerdict, fmtNum, fmtPct, fmtRatio, metricFormat } from './format';
+import {
+  buildChartRows,
+  describeVerdict,
+  fmtNum,
+  fmtPct,
+  fmtRatio,
+  fmtSig,
+  metricFormat,
+} from './format';
 import { emptyReport, seededReport } from './testFixtures';
 
 describe('era3 number formatting', () => {
@@ -14,10 +22,26 @@ describe('era3 number formatting', () => {
     expect(fmtRatio(null)).toBe('—');
   });
 
-  it('formats repetition as a share and the slope metrics as similarities', () => {
+  it('formats repetition as a share and the slope metrics to 4 significant digits', () => {
     expect(metricFormat('repetition')(0.175)).toBe('17.5%');
-    expect(metricFormat('fidelity')(0.175)).toBe('0.175');
+    expect(metricFormat('fidelity')(0.175)).toBe('0.1750');
+    expect(metricFormat('fidelity')(0.0014)).toBe('0.001400');
+    expect(metricFormat('convergence')(-0.00003)).toBe('-0.00003000');
     expect(metricFormat('convergence')(null)).toBe('—');
+  });
+
+  it('keeps small slopes readable with 4 significant digits and never prints negative zero', () => {
+    expect(fmtSig(0.0014)).toBe('0.001400');
+    expect(fmtSig(0.00012346)).toBe('0.0001235');
+    expect(fmtSig(-0.0121)).toBe('-0.01210');
+    expect(fmtSig(0.6123)).toBe('0.6123');
+    expect(fmtSig(12.3456)).toBe('12.35');
+    expect(fmtSig(-0.0004)).toBe('-0.0004000');
+    expect(fmtSig(0)).toBe('0');
+    expect(fmtSig(-0)).toBe('0');
+    expect(fmtSig(null)).toBe('—');
+    expect(fmtSig(Number.NaN)).toBe('—');
+    expect(fmtSig(Number.POSITIVE_INFINITY)).toBe('—');
   });
 });
 

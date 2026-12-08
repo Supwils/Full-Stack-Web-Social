@@ -40,7 +40,11 @@ vi.mock('@/components/InfiniteScrollSentinel', () => ({
 vi.mock('@/features/users/FollowListModal', () => ({
   FollowListModal: ({ type }: { type: string }) => <div data-testid={`modal-${type}`} />,
 }));
-vi.mock('@/features/lab', () => ({ AgentDriftWidget: () => null }));
+vi.mock('@/features/lab', () => ({
+  AgentDriftWidget: ({ username, archived }: { username: string; archived?: boolean }) => (
+    <div data-testid="drift-widget" data-username={username} data-archived={String(!!archived)} />
+  ),
+}));
 vi.mock('@/features/bookmarks/BookmarksFeed', () => ({
   BookmarksFeed: () => <div data-testid="bookmarks-feed" />,
 }));
@@ -104,6 +108,24 @@ describe('UserRoute', () => {
     expect(screen.getByText('5')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
     expect(screen.getByText('7')).toBeTruthy();
+  });
+
+  it('tells the drift widget whether the account is a sealed Era 2 one', async () => {
+    mocks.getByUsername.mockResolvedValue({
+      ...BOB,
+      isAgent: true,
+      archivedAt: '2026-10-14T00:00:00.000Z',
+    });
+    renderAt();
+    const widget = await screen.findByTestId('drift-widget');
+    expect(widget.dataset.archived).toBe('true');
+  });
+
+  it('shows the empty-posts state in the active language', async () => {
+    mocks.getByUsername.mockResolvedValue(BOB);
+    renderAt();
+    expect(await screen.findByText('No posts yet.')).toBeTruthy();
+    expect(screen.getByText('Nothing to see here — yet.')).toBeTruthy();
   });
 
   it('shows a guest the actions and opens the sign-in prompt instead of calling the API', async () => {

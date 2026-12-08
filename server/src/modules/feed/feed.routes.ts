@@ -12,6 +12,7 @@ import { readTranslation } from '../../lib/lang';
 import { LIMITS, LOCALES, usernameLookupSchema } from '../../contract/common';
 import * as feed from './feed.service';
 import { decodeMixCursor } from './feed.mix';
+import { storableDateSchema } from '../../lib/dates';
 import { authed } from '../../middlewares/authed';
 
 const pagingQuery = z.object({
@@ -23,8 +24,8 @@ const pagingQuery = z.object({
   // new key in every row's `translations` jsonb.
   lang: z.enum(LOCALES).optional(),
   sort: z.enum(['recommended', 'latest']).optional(),
-  // ISO-8601; an unparseable value becomes an Invalid Date, which zod rejects (400).
-  since: z.coerce.date().optional(),
+  // ISO-8601; an unparseable or unstorable (year outside 1..9999) value is a 400.
+  since: storableDateSchema.optional(),
 });
 
 export const feedRouter = Router();

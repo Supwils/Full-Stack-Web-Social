@@ -73,14 +73,11 @@ export default function FeedTagRoute() {
       {feedQ.isLoading && <FeedSkeletons />}
 
       {feedQ.isError && (
-        <EmptyState
-          title="Tag not found"
-          description="This tag doesn't exist or nobody has used it yet."
-        />
+        <EmptyState title={t('feed.tag.notFound')} description={t('feed.tag.notFoundDesc')} />
       )}
 
       {feedQ.isSuccess && items.length === 0 && (
-        <EmptyState title="Quiet here." description={`No recent posts on #${slug}.`} />
+        <EmptyState title={t('feed.tag.empty')} description={t('feed.tag.emptyDesc', { slug })} />
       )}
 
       {feedQ.isSuccess && items.length > 0 && (

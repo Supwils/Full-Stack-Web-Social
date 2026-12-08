@@ -23,7 +23,9 @@ import { db } from '../db/client';
 import { users, conversations } from '../db/schema';
 import { resetDb } from '../test/db-reset';
 import type { ConversationRow, UserRow } from '../lib/dto';
+import { closeServer } from '../lib/shutdown';
 import {
+  closeIO,
   conversationRoom,
   dropSessionSockets,
   dropUserSockets,
@@ -343,5 +345,60 @@ describe('realtime socket server', () => {
     sender.emit('typing', { conversationId: convo.id });
     expect(await typing).toEqual({ userId: u1.id });
     expect(sender.connected).toBe(true);
+  });
+});
+
+describe('shutdown with a client connected', () => {
+  beforeEach(resetDb);
+
+  // httpServer.close() waits on every open connection, and a websocket never
+  // ends on its own: closing http first sat until the 10 s force-exit. The
+  // test's own 5 s timeout is the bound that fails the old order.
+  it('closes Socket.IO first so the http server drains and the rest of shutdown runs', async () => {
+    const httpServer = createServer();
+    initRealtime(httpServer, fakeSession);
+    await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+    const base = `http://127.0.0.1:${(httpServer.address() as AddressInfo).port}`;
+
+    const [u] = await db
+      .insert(users)
+      .values({
+        username: 'sockshutdown',
+        usernameDisplay: 'sockshutdown',
+        email: 'sockshutdown@example.com',
+        displayName: 'Sock Shutdown',
+      })
+      .returning();
+    const client = await new Promise<ClientSocket>((resolve, reject) => {
+      const socket = ioc(base, {
+        transports: ['websocket'],
+        reconnection: false,
+        timeout: 3000,
+        extraHeaders: { 'x-test-user': u.id },
+      });
+      socket.on('connect', () => resolve(socket));
+      socket.on('connect_error', reject);
+    });
+    const dropped = new Promise<string>((resolve) => client.once('disconnect', resolve));
+    const steps: string[] = [];
+
+    await closeServer({
+      closeRealtime: closeIO,
+      httpServer,
+      closeRedisAdapter: async () => {
+        steps.push('redis');
+      },
+      disconnectDb: async () => {
+        steps.push('db');
+      },
+    });
+
+    expect(steps).toEqual(['redis', 'db']);
+    expect(httpServer.listening).toBe(false);
+    expect(getIO()).toBeNull();
+    // 'transport close', not 'io server disconnect': socket.io-client does not
+    // auto-reconnect after a server-side disconnect(), and after a deploy it must.
+    expect(await dropped).toBe('transport close');
+    client.close();
   });
 });

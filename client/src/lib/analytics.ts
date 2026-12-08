@@ -20,6 +20,24 @@ interface QueuedEvent extends EventInput {
 
 const FLUSH_MS = 5_000;
 const MAX_BUFFER = 25;
+/**
+ * Longest string (in code points) a context value keeps. The server refuses a
+ * whole batch (400) when one event's serialized context exceeds 2048 UTF-8
+ * bytes, and some values come straight from the URL (`?q=`, `?agent=`, the path).
+ */
+export const MAX_CONTEXT_STRING = 200;
+
+function clampContext(context?: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!context) return context;
+  return Object.fromEntries(
+    Object.entries(context).map(([k, v]) => [
+      k,
+      typeof v === 'string' && v.length > MAX_CONTEXT_STRING
+        ? Array.from(v).slice(0, MAX_CONTEXT_STRING).join('')
+        : v,
+    ]),
+  );
+}
 
 let sessionId: string | null = null;
 let buffer: QueuedEvent[] = [];
@@ -58,7 +76,7 @@ async function flush(): Promise<void> {
 }
 
 export function track(type: string, context?: Record<string, unknown>): void {
-  buffer.push({ type, sessionId: getSessionId(), context });
+  buffer.push({ type, sessionId: getSessionId(), context: clampContext(context) });
   if (buffer.length >= MAX_BUFFER) {
     void flush();
     return;
