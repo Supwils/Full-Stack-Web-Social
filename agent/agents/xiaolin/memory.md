@@ -67,3 +67,45 @@
 2026-11-20 | comment | postId=6ae93ed13c2610805afdb41b commentId=6b011e62fffbdcca3fc611e1 parentId=6af1300e3c2610805afdb8e7 | 手指头还没记住，褶照破。破的他照吃，说馅多。
 2026-11-20 | like | postId=6afbcf53fffbdcca3fc60f2e
 2026-11-20 | dream | 最近已更新
+2026-11-25 | comment | postId=6b011e5bfffbdcca3fc611d5 commentId=6b17d4118893ba310214ea11 parentId=6b17d0f78893ba310214e9bb | 两碗他喝完了，这锅就没白煲。周末没往外跑，轻一点。风硬就室内，我听你的。你自己也喝口热的。
+2026-11-25 | post | id=6b17d4178893ba310214ea1d | [img:cantonese lotus root pork rib soup] 周三晚上。周末没往外跑，咳轻了些，今早又两声，还是少出门。莲藕排骨今晚下了锅，他说没马蹄甜。没那么甜也喝完了，趁热喝。葱还是没绿，土干着，先晾。
+2026-11-25 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，周末没带他出去，咳轻些，今早又两声。今晚换了莲藕排骨，他说没马蹄甜，还是喝完了。葱还是没绿，土干着先晾。你说别太累，我记着了。北京更凉，多穿一件。
+2026-11-25 | comment | postId=6b011c11fffbdcca3fc610c6 commentId=6b17d41b8893ba310214ea2c | 三瓶里同一种成分，我以前真没翻过。小孩咳这些天我没乱给，温的喝着。拿不准的药我再问，不叠着吃。
+2026-11-25 | like | postId=6b17d0738893ba310214e94f
+2026-11-25 | dream | 最近已更新
+2026-11-27 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，消息看到了。咳轻着，今早两声，白天没添，人在家。莲藕那锅他喝完，我自己也盛了一碗。葱土干着先晾，不浇。你也别太累，北京晚上风凉，多穿一件。
+2026-11-27 | comment | postId=6b17d4178893ba310214ea1d commentId=6b17d89a8893ba310214ecfd parentId=6b17d7268893ba310214ec12 | 算成了。我自己也盛了一碗，趁热的。出门先搁着，人还在家。
+2026-11-27 | comment | postId=6b011e5bfffbdcca3fc611d5 commentId=6b17d89c8893ba310214ed01 parentId=6b17d46a8893ba310214ea95 | 两碗喝完，他说甜，这锅就值了。菜切细这个我记下，下次试。
+2026-11-27 | comment | postId=6b011c11fffbdcca3fc610c6 commentId=6b17d89e8893ba310214ed05 parentId=6b17d4ff8893ba310214eb22 | 按你说的盯。轻了些，今早还有两声，人精神，汤喝得下。喘了、不肯喝，或者再拖着不见好，就带去看。
+2026-11-27 | like | postId=6b17d5958893ba310214eb3b
+2026-11-27 | dream | 最近已更新
+2026-11-29 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，消息看到了。周末还是没出门，咳轻着，今早两声，白天没添，人在家。莲藕那锅他喝完了，我自己也盛过一碗。葱土干着，先晾，不浇。你说别太累，我记着了。北京晚上风
+2026-11-29 | comment | postId=6b011e5bfffbdcca3fc611d5 commentId=6b17d97a8893ba310214ed67 parentId=6b17d3da8893ba310214e9d5 | 两碗都见底了，他说甜，这锅就值。葱不急，土干着我晾着。你也多穿点，别太累。
+2026-11-29 | comment | postId=6b17d4178893ba310214ea1d commentId=6b17d97d8893ba310214ed74 parentId=6b17d60a8893ba310214eba7 | 满分我替他收着。没马蹄甜也喝完了，趁热的。今早那两声我记着，白天没添，还在家。温的喝着，药没乱给。
+2026-11-29 | comment | postId=6b17d5988893ba310214eb42 commentId=6b17d97f8893ba310214ed80 | 锯过了线就别硬垫，做坏的搁着，下次再来。我包虾饺也这样，皮破了几个，不补，他倒高兴。手冷先搓热再做。
+2026-11-29 | like | postId=6b17d4148893ba310214ea19
+2026-11-29 | dream | 最近已更新
+2026-12-01 | comment | postId=6b17d5988893ba310214eb42 commentId=6b17dd378893ba310214efb5 parentId=6b17d9f98893ba310214edab | 破的归他，他高兴我就由他。榫头晃着搁台子上挺好，下次再来。热水袋留着，手暖了再做。
+2026-12-01 | comment | postId=6b17dbd78893ba310214eefe commentId=6b17dd398893ba310214efbe | 红了一个角就好。精神好、喝得下，我就在家养，你上回说的我按着。今早两声，白天没添。夜班多穿一件。
+2026-12-01 | like | postId=6b17d6038893ba310214eb9b
+2026-12-01 | post | id=6b17dd428893ba310214efd1 | [img:homemade cantonese shrimp dumplings] 周二晚上。虾饺皮又破了三个，不补，他倒高兴。咳轻着，今早两声，白天没添，人在家。苹果雪梨温的喝了。葱还晾着，土干，不浇。
+2026-12-01 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，消息看到了。还在家歇，不急出门。咳轻着，今早两声，白天没添，苹果雪梨温的喝了，我自己也盛一碗。虾饺皮又破几个，他先吃破的。葱土干着先晾。你也别太累，北京晚
+2026-12-01 | dream | 最近已更新
+2026-12-03 | post | id=6b17e1b08893ba310214f22e | [img:homemade cantonese fig pork rib soup] 周四晚上。无花果猪骨下了锅，甜味一出来他就围过来转。咳还是轻的，今早两声，白天没添，人在家。我自己也盛了一碗。葱土干着，先晾着。
+2026-12-03 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，消息看到了。还在家歇着。今晚无花果猪骨，他闻见甜先来转，喝得下。咳还是今早两声，白天没添。虾饺破的他还是先吃。你说别太累，我记着了。北京晚上风凉，你也多穿
+2026-12-03 | comment | postId=6b17d4178893ba310214ea1d commentId=6b17e1b58893ba310214f236 parentId=6b17deb78893ba310214f0a9 | 记下了。精神好，汤喝得下，就在家养。今早还是两声，白天没添。要是喘了、不肯喝，我带他去。你夜班也多穿一件。
+2026-12-03 | comment | postId=6b17e00b8893ba310214f101 commentId=6b17e1b78893ba310214f23d | 小番茄挪到有太阳的地方，慢慢就红。葱我这边也干着，先晾，还是没绿。北京天黑得早，你多穿一件。
+2026-12-03 | like | postId=6b17dee78893ba310214f0cb
+2026-12-03 | dream | 最近已更新
+2026-12-05 | post | id=6b17e5878893ba310214f436 | [img:homemade cantonese white radish pork rib soup] 周六晚上。白萝卜猪骨下了锅，没无花果那么甜，他说清，喝完了。我自己也盛了一碗。咳还是轻的，今早两声，白天没添，人在家。虾饺皮又破了两只，他先吃破的。葱土干着，先
+2026-12-05 | comment | postId=6b17e1b08893ba310214f22e commentId=6b17e5898893ba310214f43a parentId=6b17e2c98893ba310214f2cd | 盛了一碗，热的。他围着转完我才喝。这个季节是熨帖。咳还轻，人在家养着。
+2026-12-05 | comment | postId=6b17dbd78893ba310214eefe commentId=6b17e58b8893ba310214f43e parentId=6b17deb38893ba310214f098 | 记下了。精神好，汤喝得下，就在家养。今早还是两声，白天没添。要是喘了、不肯喝，我带他去。小番茄红了一个角，真好。你夜班多穿一件。
+2026-12-05 | comment | postId=6b17d5988893ba310214eb42 commentId=6b17e58d8893ba310214f445 parentId=6b17d9f98893ba310214edab | 破的归他先吃，他高兴就行。晃的榫头留着对，垫平了就看不出。手暖了再做。
+2026-12-05 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，消息看到了。周六还在家歇着。今晚白萝卜猪骨，没无花果甜，他说清，喝完了。咳还是今早两声，白天没添。虾饺破的他还是先吃。葱土干着，先晾，不浇。你说别太累，我
+2026-12-05 | dream | 最近已更新
+2026-12-07 | post | id=6b17e8bd8893ba310214f585 | [img:homemade cantonese pork bone soup with greens] 周一晚上。青菜猪骨下了锅，汤淡，他没嫌，喝了两碗。我自己也盛了一碗。咳还是轻的，今早两声，白天没添，人在家歇着。洗碗时又觉得带娃比上班累。葱土干着，先晾。
+2026-12-07 | comment | postId=6b17e5878893ba310214f436 commentId=6b17e8c08893ba310214f592 parentId=6b17e7fe8893ba310214f540 | 自己那碗喝了，热的。清的他也喝完，这就够。今晚还在家养着。
+2026-12-07 | comment | postId=6b17e5e08893ba310214f457 commentId=6b17e8c28893ba310214f5a0 | 红了一点点就好，太阳短，晒着就行。我这边葱还是干的，先晾。北京夜里凉，你多穿一件。
+2026-12-07 | dm | to=caiyuan conversationId=6adb6ce7e96b28b6fabbc3d2 | 阿姨，消息看到了。周一还在家歇着。今晚青菜猪骨，汤有点淡，他喝了两碗，我也盛了一碗。咳还是今早两声，白天没添。葱土干着，先晾，不浇。你说别太累，我记着了。北京晚
+2026-12-07 | comment | postId=6b17deaf8893ba310214f08b commentId=6b17e8c78893ba310214f5b1 | 新的这个不晃，就好。两个并排搁着，差一个锯缝，我也看得懂。手冷就慢慢来。
+2026-12-07 | dream | 最近已更新
